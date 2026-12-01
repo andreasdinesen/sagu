@@ -3755,6 +3755,85 @@ function opfriskHvisFremme() {
 document.addEventListener('visibilitychange', opfriskHvisFremme);
 window.addEventListener('pageshow', (e) => { if (e.persisted) opfriskHvisFremme(); });
 
+/* ------------------------------------------- rulning efter genindlæsning */
+
+/*
+ * En genindlæsning (⌘R/F5) skal lande, hvor man var - ikke i toppen
+ * (Andreas, 2026-12-01).
+ *
+ * Browserens egen genskabelse kan ikke klare det: den prøver, mens siden
+ * endnu er tom (noten hentes bagefter), og opgiver. Vi gemmer derfor selv
+ * positionen i `sessionStorage` - pr. browserfane, så to faner med Sagu ikke
+ * tager hinandens - og genskaber den, når indholdet er høj nok.
+ *
+ *  - KUN ved en genindlæsning (`navigation.type === 'reload'`). Et link eller
+ *    en ny fane begynder i toppen som altid.
+ *  - KUN på den samme adresse. Gemt på #note-12, genindlæst på #note-12.
+ *  - Der prøves igen i op til seks sekunder, mens noten og billederne kommer
+ *    ind, og topbjælken folder sig sammen (den flytter positionen ~96 px, se
+ *    `noteFaneEfterIndlaesning`). Ruller, klikker eller taster man selv, er
+ *    det slut med det samme - så bestemmer brugeren.
+ *
+ * NB: delene samles alfabetisk, og `p12_` kører før `p1_core`. Derfor bruges
+ * kun funktioner (de er hejst) og ingen `const` fra kernen her på toppen -
+ * selve genskabelsen startes i en `setTimeout`.
+ */
+const RUL_NOEGLE = 'sagu:rul-genindlaes';
+function rulAdresse() {
+  return typeof location === 'undefined' ? '' : location.pathname + location.search + location.hash;
+}
+// Testene koerer delene i en sandkasse uden `location` - derfor funktionen.
+const RUL_ADRESSE_VED_START = rulAdresse();
+
+function gemRulTilGenindlaesning() {
+  try {
+    sessionStorage.setItem(RUL_NOEGLE, JSON.stringify({
+      adr: rulAdresse(),
+      y: Math.round(rulletNed()),
+    }));
+  } catch { /* privat tilstand uden lager - så begynder man i toppen */ }
+}
+
+window.addEventListener('pagehide', gemRulTilGenindlaesning);
+window.addEventListener('beforeunload', gemRulTilGenindlaesning);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') gemRulTilGenindlaesning();
+});
+
+function erGenindlaesning() {
+  try {
+    const n = performance.getEntriesByType('navigation')[0];
+    return !!n && n.type === 'reload';
+  } catch { return false; }
+}
+
+setTimeout(() => {
+  if (typeof sessionStorage === 'undefined' || typeof history === 'undefined') return;
+  let gemt = null;
+  try { gemt = JSON.parse(sessionStorage.getItem(RUL_NOEGLE) || 'null'); } catch { /* intet */ }
+  if (!gemt || !(gemt.y > 0) || gemt.adr !== RUL_ADRESSE_VED_START || !erGenindlaesning()) return;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+  const y = gemt.y;
+  const slut = Date.now() + 6000;
+  let stop = false;
+  const brugeren = () => { stop = true; };
+  const haendelser = ['wheel', 'touchstart', 'mousedown', 'keydown'];
+  haendelser.forEach((h) => window.addEventListener(h, brugeren, { capture: true, passive: true, once: true }));
+
+  const timer = setInterval(() => {
+    const adr = rulAdresse();
+    if (stop || Date.now() > slut || adr !== gemt.adr) {
+      clearInterval(timer);
+      haendelser.forEach((h) => window.removeEventListener(h, brugeren, { capture: true }));
+      return;
+    }
+    // Er siden endnu ikke høj nok, ventes der - en halv rulning er værre end ingen.
+    if (rullePlads() + 2 < y) return;
+    if (Math.abs(rulletNed() - y) > 2) rulTil(y);
+  }, 100);
+}, 0);
+
 /* ---- p13_koe.js ---- */
 'use strict';
 /*
@@ -7700,7 +7779,7 @@ function dokNyTabel() {
    NB: interfacet er ENGELSK - som doda, og ogsaa den ramme, kollegaerne ser
    i wikien. Koden, kommentarerne og dokumenterne er dansk. */
 
-const APP_VERSION = 123;
+const APP_VERSION = 124;
 
 /* Mobilgraensen bor to steder: her og i style.css. Holdes de ikke i trit,
    folder menuknappen sidebaren sammen paa en iPad, hvor CSS'en tror, den er
@@ -21638,12 +21717,32 @@ function visDodaMark() {
    * knap, der daekker noget. Den gamle placering havde et `Math.max(8, …)`,
    * der gjorde det samme; det maatte ikke forsvinde med omlaegningen.
    */
-  const y = Math.min(
-    Math.max(luft, erPlads ? under : m.rect.top - hoejde - luft),
-    Math.max(luft, window.innerHeight - hoejde - luft),
-  );
+  const klem = (v) => Math.min(Math.max(luft, v), Math.max(luft, window.innerHeight - hoejde - luft));
+  let y = klem(erPlads ? under : m.rect.top - hoejde - luft);
+  let xx = x;
 
-  dodaMarkKnap.style.left = `${Math.round(x)}px`;
+  /*
+   * Noedudgangen »over markeringen« ramte ALLIGEVEL vaerktoejslinjen
+   * (Andreas, 2026-12-01): en lang markering, der fortsaetter ned under
+   * vinduet, har ingen plads under sig - og lige over dens foerste linje
+   * staar dokumentets vaerktoejslinje. Saa kontrollerer vi til sidst mod
+   * linjen selv (og tabellens): rammer knappen den, flyttes den ind UNDER
+   * linjen - oven paa det markerede, som man kan se forbi - eller til
+   * hoejre for den, hvis der ikke er plads under.
+   */
+  const linje = [...document.querySelectorAll('#blokVaerktoej, #tabelBar')]
+    .map((el) => el.getBoundingClientRect())
+    .find((l) => l.width && l.height);
+  const rammer = (px, py) => linje && px < linje.right + luft && px + bredde > linje.left - luft
+    && py < linje.bottom + luft && py + hoejde > linje.top - luft;
+  if (rammer(xx, y)) {
+    const nedenunder = linje.bottom + luft;
+    if (nedenunder + hoejde <= window.innerHeight - luft) y = nedenunder;
+    else if (linje.right + luft + bredde <= window.innerWidth - luft) xx = linje.right + luft;
+    else y = klem(linje.top - hoejde - luft);
+  }
+
+  dodaMarkKnap.style.left = `${Math.round(xx)}px`;
   dodaMarkKnap.style.top = `${Math.round(y)}px`;
 }
 

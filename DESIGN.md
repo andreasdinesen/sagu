@@ -4743,3 +4743,18 @@ Tekst kopieret fra Sagu og sat ind i Teams på Windows fik en farvet baggrund (A
 - **⌘X** sletter bagefter gennem `execCommand('delete')`, så ⌘Z bringer teksten tilbage.
 - Markeringer med billeder går stadig gennem `kopierMedBilleder` (§ om billedkopi).
 - Kun i dokument-editoren. Skrivebeskyttede noter og wikien bruger stadig browserens kopi.
+
+## 71 · Genindlæsning og »Send to doda« (v124, 2026-12-01)
+
+**Genindlæsning bliver, hvor man var.** Browserens egen genskabelse prøver, mens siden er tom
+(noten hentes bagefter), og opgiver. `p12_polering.js` gemmer derfor selv rullepositionen i
+`sessionStorage` (pr. browserfane) ved `pagehide`/`beforeunload`/skjult fane, og genskaber den:
+
+- kun når `navigation.type === 'reload'` og adressen er den samme som da den blev gemt;
+- i op til 6 s, så snart siden er høj nok (noten, billederne og topbjælkens sammenfoldning);
+- ruller, klikker eller taster brugeren, stopper den med det samme.
+
+**»Send to doda« undviger værktøjslinjen.** Nødudgangen »over markeringen« (når der ikke er plads
+under) ramte dokumentets værktøjslinje, når markeringen fortsatte ned under vinduet. Til sidst
+kontrolleres placeringen mod `#blokVaerktoej`/`#tabelBar`; rammer den, lægges knappen under
+linjen — ellers til højre for den.

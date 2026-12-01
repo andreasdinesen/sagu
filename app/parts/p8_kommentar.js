@@ -760,12 +760,32 @@ function visDodaMark() {
    * knap, der daekker noget. Den gamle placering havde et `Math.max(8, …)`,
    * der gjorde det samme; det maatte ikke forsvinde med omlaegningen.
    */
-  const y = Math.min(
-    Math.max(luft, erPlads ? under : m.rect.top - hoejde - luft),
-    Math.max(luft, window.innerHeight - hoejde - luft),
-  );
+  const klem = (v) => Math.min(Math.max(luft, v), Math.max(luft, window.innerHeight - hoejde - luft));
+  let y = klem(erPlads ? under : m.rect.top - hoejde - luft);
+  let xx = x;
 
-  dodaMarkKnap.style.left = `${Math.round(x)}px`;
+  /*
+   * Noedudgangen »over markeringen« ramte ALLIGEVEL vaerktoejslinjen
+   * (Andreas, 2026-12-01): en lang markering, der fortsaetter ned under
+   * vinduet, har ingen plads under sig - og lige over dens foerste linje
+   * staar dokumentets vaerktoejslinje. Saa kontrollerer vi til sidst mod
+   * linjen selv (og tabellens): rammer knappen den, flyttes den ind UNDER
+   * linjen - oven paa det markerede, som man kan se forbi - eller til
+   * hoejre for den, hvis der ikke er plads under.
+   */
+  const linje = [...document.querySelectorAll('#blokVaerktoej, #tabelBar')]
+    .map((el) => el.getBoundingClientRect())
+    .find((l) => l.width && l.height);
+  const rammer = (px, py) => linje && px < linje.right + luft && px + bredde > linje.left - luft
+    && py < linje.bottom + luft && py + hoejde > linje.top - luft;
+  if (rammer(xx, y)) {
+    const nedenunder = linje.bottom + luft;
+    if (nedenunder + hoejde <= window.innerHeight - luft) y = nedenunder;
+    else if (linje.right + luft + bredde <= window.innerWidth - luft) xx = linje.right + luft;
+    else y = klem(linje.top - hoejde - luft);
+  }
+
+  dodaMarkKnap.style.left = `${Math.round(xx)}px`;
   dodaMarkKnap.style.top = `${Math.round(y)}px`;
 }
 
