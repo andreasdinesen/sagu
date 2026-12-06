@@ -48,6 +48,10 @@ generisk) og `app/public/style.css`. **Sagu skal føles som doda.**
 - **En udgivelse er tre trin:** commit → `git tag v<N>` → `git push --tags`.
   Taggen er det, `kilde.js` leder efter; uden den sker der ingenting ved en genstart.
   Runen skal kun *også* udgives i panelet, når `RUNE_VERSION` er flyttet.
+- **Editoren findes også i dinu** (`~/ClaudeMacBook/dinu`, notesiden) og skal altid være den
+  samme (Andreas, 2026-12-06). Rører en ændring `markdown.js`, `redigering.js`, `p4_editor.js`,
+  `p6_blokke.js`, `p16_dokument.js`, `p18_tabel.js` eller editorens CSS, så kopiér den til dinu
+  i samme omgang — dinus `python3 tjek_sagu.py` viser, hvad der mangler.
 - Efter hver ændring: byg, test, opsummer — og vent.
 - **Rapportér den målte payload-størrelse efter hver `build_rune.py`.** Den er ikke
   længere et loft, men tallet er målet på, hvor stor appen er blevet.
