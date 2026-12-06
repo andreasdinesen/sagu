@@ -3000,6 +3000,14 @@ body.traekker { cursor: grabbing; user-select: none; }
 .dok-tabel th:focus, .dok-tabel td:focus {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
+/* Flere celler markeret (v125): feltet er farvet, markoeren og cellens
+   fokusramme er vaek imens. */
+.dok-tabel th.tabel-valgt, .dok-tabel td.tabel-valgt {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.dok-tabel.tabel-markerer { caret-color: transparent; }
+.dok-tabel.tabel-markerer th:focus, .dok-tabel.tabel-markerer td:focus { box-shadow: none; }
+.dok-tabel.tabel-markerer ::selection { background: transparent; }
 .dok.traekker { outline: 2px dashed var(--accent); outline-offset: 6px; }
 /* Vaerktoejet svaever over den blok, markoeren staar i - til hoejre. */
 .blok-vaerktoej.dok-vaerktoej {

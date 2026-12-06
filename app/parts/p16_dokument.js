@@ -1556,6 +1556,8 @@ function dokKlik(e) {
    * paa en kant eller i rammen ved siden af saetter markoeren i naermeste celle.
    */
   if (oe && dok.el.contains(oe) && oe.classList.contains('dok-tabel')) {
+    // Klikket efter et traek hen over cellerne: markeringen bliver (v125).
+    if (tabel.felt) return true;
     if (!tabelCelle(e.target)) {
       const c = e.target.closest('th, td') || oe.querySelector('th, td');
       if (c) tabelFokus(c, false);

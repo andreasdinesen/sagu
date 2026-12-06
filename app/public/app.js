@@ -6492,6 +6492,8 @@ function dokKlik(e) {
    * paa en kant eller i rammen ved siden af saetter markoeren i naermeste celle.
    */
   if (oe && dok.el.contains(oe) && oe.classList.contains('dok-tabel')) {
+    // Klikket efter et traek hen over cellerne: markeringen bliver (v125).
+    if (tabel.felt) return true;
     if (!tabelCelle(e.target)) {
       const c = e.target.closest('th, td') || oe.querySelector('th, td');
       if (c) tabelFokus(c, false);
@@ -7400,6 +7402,8 @@ function bindAiDel() {
 const tabel = {
   start: new WeakMap(), // celle -> innerHTML ved sidste skrivning
   celle: null,          // cellen, markoeren staar i
+  felt: null,           // cellemarkeringen (v125): { oe, r0, k0, r1, k1 } - anker og hjoerne
+  traek: null,          // { oe, c, r, k } mens musen er nede i en celle
 };
 
 /** Cellen, en knude ligger i - kun i en tabel i dokumentet. */
@@ -7519,6 +7523,16 @@ function tabelTast(e) {
     return true;
   }
   if (e.key === 'Escape') { e.preventDefault(); tabelUd(oe, true); return true; }
+  /*
+   * ⌘A: foerst cellens tekst, anden gang - eller i en tom
+   * celle - hele tabellen som cellemarkering (v125).
+   */
+  if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+    e.preventDefault();
+    if (String(window.getSelection()).trim() === c.innerText.trim()) tabelMarkerAlt(oe);
+    else tabelFokus(c, true);
+    return true;
+  }
   if (mod && !e.shiftKey && !e.altKey) {
     const kmd = { b: 'bold', i: 'italic', u: 'underline' }[e.key.toLowerCase()];
     if (kmd) { e.preventDefault(); document.execCommand(kmd); return true; }
@@ -7619,25 +7633,177 @@ function tabelSletKolonne(oe, c) {
 }
 
 /**
- * Kopiér hele tabellen - som TSV OG HTML, saa den lander i celler i Excel,
- * Word og Teams, og som tekst alle andre steder.
+ * Kopiér tabellen - som TSV OG HTML, saa den lander i celler i Excel,
+ * Word og Teams, og som tekst alle andre steder. Med `felt` kun de
+ * markerede celler (v125); uden hele tabellen.
  */
-async function tabelKopier(oe) {
-  const raekker = [...oe.querySelectorAll('tr')];
-  const tekst = raekker.map((tr) => tabelCeller(tr).map((c) => c.innerText.replace(/\s+/g, ' ').trim()).join('\t')).join('\n');
-  const t = oe.querySelector('table').cloneNode(true);
-  t.querySelectorAll('[contenteditable]').forEach((x) => x.removeAttribute('contenteditable'));
-  t.querySelectorAll(DOK_PYNT).forEach((x) => x.remove());
+async function tabelKopier(oe, felt) {
+  const alle = !felt || tabelFeltErAlt(felt);
+  const blok = felt ? tabelFeltCeller(felt) : [...oe.querySelectorAll('tr')].map(tabelCeller);
+  const tekst = blok.map((cs) => cs.map((c) => c.innerText.replace(/\s+/g, ' ').trim()).join('\t')).join('\n');
+  const ren = (c) => {
+    const x = c.cloneNode(true);
+    x.removeAttribute('contenteditable');
+    x.removeAttribute('spellcheck');
+    x.classList.remove('tabel-valgt');
+    if (!x.classList.length) x.removeAttribute('class');
+    x.querySelectorAll(DOK_PYNT).forEach((y) => y.remove());
+    x.querySelectorAll('[style]').forEach((y) => y.removeAttribute('style'));
+    return x.outerHTML;
+  };
+  const html = `<table>${blok.map((cs) => `<tr>${cs.map(ren).join('')}</tr>`).join('')}</table>`;
   try {
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
       await navigator.clipboard.write([new ClipboardItem({
         'text/plain': new Blob([tekst], { type: 'text/plain' }),
-        'text/html': new Blob([t.outerHTML], { type: 'text/html' }),
+        'text/html': new Blob([html], { type: 'text/html' }),
       })]);
     } else await navigator.clipboard.writeText(tekst);
-    toast('Table copied.');
+    toast(alle ? 'Table copied.' : 'Cells copied.');
   } catch { toast('Could not copy the table.'); }
 }
+
+/* ------------------------------------------- flere celler markeret (v125) */
+
+/*
+ * »Kan det laves så man kan markere hele en tabel og kopiere den?« (Andreas,
+ * 2026-12-06). Hver celle er sit eget contenteditable, saa browserens egen
+ * markering kan aldrig forlade den celle, den startede i. Derfor en
+ * CELLEMARKERING som i Notion og et regneark:
+ *
+ *  - traek fra én celle til en anden, Shift+klik, Shift+pil, eller ⌘A to
+ *    gange (foerst cellens tekst, saa hele tabellen);
+ *  - ⌘C kopierer cellerne som TSV + HTML, ⌘X kopierer og toemmer dem,
+ *    Delete/Backspace toemmer dem;
+ *  - Esc, et klik eller en anden tast slipper markeringen.
+ *
+ * Den naturlige markering er vaek imens (`removeAllRanges`), men fokus
+ * bliver i cellen - saa tasterne kommer stadig, og de fanges her, foer
+ * dokumentet ser dem.
+ */
+
+function tabelPos(c) {
+  const oe = dokBarn(c);
+  return { oe, r: [...oe.querySelectorAll('tr')].indexOf(c.parentElement), k: tabelCeller(c.parentElement).indexOf(c) };
+}
+
+/** Feltets celler, raekke for raekke. */
+function tabelFeltCeller(f) {
+  const r0 = Math.min(f.r0, f.r1);
+  const r1 = Math.max(f.r0, f.r1);
+  const k0 = Math.min(f.k0, f.k1);
+  const k1 = Math.max(f.k0, f.k1);
+  return [...f.oe.querySelectorAll('tr')].slice(r0, r1 + 1).map((tr) => tabelCeller(tr).slice(k0, k1 + 1));
+}
+
+function tabelFeltErAlt(f) {
+  const raekker = [...f.oe.querySelectorAll('tr')];
+  const n = Math.max(...raekker.map((tr) => tabelCeller(tr).length));
+  return Math.min(f.r0, f.r1) === 0 && Math.max(f.r0, f.r1) === raekker.length - 1
+    && Math.min(f.k0, f.k1) === 0 && Math.max(f.k0, f.k1) >= n - 1;
+}
+
+function tabelMarker(oe, fra, til) {
+  tabelSlip();
+  tabel.felt = { oe, r0: fra.r, k0: fra.k, r1: til.r, k1: til.k };
+  tabelFeltCeller(tabel.felt).flat().forEach((c) => c.classList.add('tabel-valgt'));
+  oe.classList.add('tabel-markerer');
+  const sel = window.getSelection();
+  if (sel) sel.removeAllRanges();
+  skjulTabelBar();
+}
+
+function tabelMarkerAlt(oe) {
+  const raekker = [...oe.querySelectorAll('tr')];
+  const n = Math.max(...raekker.map((tr) => tabelCeller(tr).length));
+  tabelMarker(oe, { r: 0, k: 0 }, { r: raekker.length - 1, k: n - 1 });
+}
+
+function tabelSlip() {
+  const f = tabel.felt;
+  if (!f) return;
+  tabel.felt = null;
+  f.oe.querySelectorAll('.tabel-valgt').forEach((c) => c.classList.remove('tabel-valgt'));
+  f.oe.classList.remove('tabel-markerer');
+}
+
+/** Toem de markerede celler - kun de roerte raekker skrives om. */
+function tabelToem(f) {
+  tabelFeltCeller(f).flat().forEach((c) => { c.innerHTML = '<br>'; });
+  tabelSkriv(f.oe);
+}
+
+document.addEventListener('mousedown', (e) => {
+  const c = e.button === 0 ? tabelCelle(e.target) : null;
+  // Shift+klik: fra cellen med markoeren (eller feltets anker) til denne.
+  if (c && e.shiftKey) {
+    const her = tabelCelleVedMarkoer();
+    const fra = tabel.felt ? { oe: tabel.felt.oe, r: tabel.felt.r0, k: tabel.felt.k0 } : her && tabelPos(her);
+    const til = tabelPos(c);
+    if (fra && fra.oe === til.oe) {
+      e.preventDefault();
+      tabelMarker(til.oe, fra, til);
+      return;
+    }
+  }
+  if (tabel.felt) tabelSlip();
+  tabel.traek = c ? { c, ...tabelPos(c) } : null;
+}, true);
+
+document.addEventListener('mousemove', (e) => {
+  const t0 = tabel.traek;
+  if (!t0) return;
+  if (!(e.buttons & 1)) { tabel.traek = null; return; }
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const c = under && under.closest ? under.closest('th, td') : null;
+  // Uden for tabellen beholdes det sidste felt.
+  if (!c || !t0.oe.contains(c)) return;
+  // Stadig i den celle, traekket startede i: almindelig tekstmarkering.
+  if (c === t0.c && !tabel.felt) return;
+  const til = tabelPos(c);
+  const f = tabel.felt;
+  if (f && f.r1 === til.r && f.k1 === til.k) {
+    // Browseren bliver ved med at udvide sin egen markering under traekket.
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) sel.removeAllRanges();
+    return;
+  }
+  tabelMarker(t0.oe, t0, til);
+});
+
+document.addEventListener('mouseup', () => { tabel.traek = null; }, true);
+
+document.addEventListener('keydown', (e) => {
+  const f = tabel.felt;
+  if (!f) return;
+  if (!f.oe.isConnected) { tabelSlip(); return; }
+  if (['Shift', 'Meta', 'Control', 'Alt'].includes(e.key)) return;
+  const mod = e.metaKey || e.ctrlKey;
+  const k = e.key.toLowerCase();
+  const stop = () => { e.preventDefault(); e.stopPropagation(); };
+  if (mod && (k === 'c' || k === 'x') && !e.altKey) {
+    stop();
+    tabelKopier(f.oe, f);
+    if (k === 'x') tabelToem(f);
+    return;
+  }
+  if (mod && k === 'a') { stop(); tabelMarkerAlt(f.oe); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { stop(); tabelToem(f); return; }
+  if (e.shiftKey && !mod && /^Arrow/.test(e.key)) {
+    stop();
+    const raekker = [...f.oe.querySelectorAll('tr')];
+    const n = Math.max(...raekker.map((tr) => tabelCeller(tr).length));
+    const r = Math.max(0, Math.min(raekker.length - 1, f.r1 + (e.key === 'ArrowDown') - (e.key === 'ArrowUp')));
+    const kk = Math.max(0, Math.min(n - 1, f.k1 + (e.key === 'ArrowRight') - (e.key === 'ArrowLeft')));
+    tabelMarker(f.oe, { r: f.r0, k: f.k0 }, { r, k: kk });
+    return;
+  }
+  // Alt andet slipper markeringen; markoeren staar i den celle, den startede i.
+  const anker = tabelCeller([...f.oe.querySelectorAll('tr')][f.r0] || f.oe.querySelector('tr'))[f.k0];
+  tabelSlip();
+  if (e.key === 'Escape') { stop(); tabelFokus(anker, false); return; }
+  if (anker) tabelFokus(anker, false);
+}, true);
 
 /* ------------------------------------------------------------ linjen */
 
@@ -7649,7 +7815,8 @@ async function tabelKopier(oe) {
 function visTabelBar() {
   const c = tabelCelleVedMarkoer();
   const host = document.getElementById('noteBody');
-  if (!c || !host) { skjulTabelBar(); return; }
+  // Mens flere celler er markeret, er tasterne linjen (v125).
+  if (!c || !host || tabel.felt) { skjulTabelBar(); return; }
   tabel.celle = c;
   const linje = document.getElementById('blokVaerktoej');
   if (linje && linje.classList.contains('dok-vaerktoej')) linje.remove();
@@ -7779,7 +7946,7 @@ function dokNyTabel() {
    NB: interfacet er ENGELSK - som doda, og ogsaa den ramme, kollegaerne ser
    i wikien. Koden, kommentarerne og dokumenterne er dansk. */
 
-const APP_VERSION = 124;
+const APP_VERSION = 125;
 
 /* Mobilgraensen bor to steder: her og i style.css. Holdes de ikke i trit,
    folder menuknappen sidebaren sammen paa en iPad, hvor CSS'en tror, den er

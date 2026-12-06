@@ -201,6 +201,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **125** | **Markér flere celler i en tabel og kopiér dem.** Træk hen over cellerne, Shift+klik, Shift+pil eller ⌘A to gange (først cellen, så hele tabellen). ⌘C kopierer dem som celler (Excel, Word, Teams), ⌘X kopierer og tømmer, Delete tømmer. Før kunne et træk ikke komme ud af den celle, det startede i. |
 | **124** | **Genindlæsning bliver, hvor man var.** ⌘R/F5 lander samme sted på siden i stedet for i toppen (kun ved en genindlæsning af samme adresse; ruller man selv, stopper det). **»Send to doda« dækker ikke værktøjslinjen** — ved en lang markering, der fortsætter under vinduet, lagde knappen sig oven på linjen; nu lægger den sig under den. |
 | **123** | **Kopi uden baggrundsfarve.** Ctrl+C på tekst i en note gav en farvet baggrund, når den blev sat ind i Teams på Windows: Chrome og Edge lagde notens farver og skrifttype med i kopien. Sagu skriver nu selv kopien — overskrifter, fed, lister og links kommer med, farverne bliver hjemme. |
 | **122** | **Tabeller redigeres som tabeller.** Et klik i en tabel åbner den ikke længere som markdown — man skriver direkte i cellerne og kan markere og kopiere, som den ser ud. Tab/Enter/pile mellem cellerne, og tabellens egen linje har + Row, + Column, − Row, − Column, Copy (lander som celler i Excel) og MD (den rå vej). »Table« i værktøjslinjen indsætter en ny tabel. Et `\|` er et rør i en celle. |

@@ -4758,3 +4758,20 @@ Tekst kopieret fra Sagu og sat ind i Teams på Windows fik en farvet baggrund (A
 under) ramte dokumentets værktøjslinje, når markeringen fortsatte ned under vinduet. Til sidst
 kontrolleres placeringen mod `#blokVaerktoej`/`#tabelBar`; rammer den, lægges knappen under
 linjen — ellers til højre for den.
+
+## 72 · Flere celler i en tabel kan markeres og kopieres (v125, 2026-12-06)
+
+»Kan det laves så man kan markere hele en tabel og kopiere den?« (Andreas, 2026-12-06 — i dinu,
+der har samme editor). Siden v122 er hver celle sit eget `contenteditable`, så browserens egen
+markering kunne ikke forlade den celle, den startede i: et træk hen over tabellen markerede intet.
+
+- **Cellemarkering som i Notion og et regneark** (`p18_tabel.js`): træk fra én celle til en anden,
+  Shift+klik, Shift+pil, eller **⌘A to gange** (først cellens tekst, så hele tabellen). Feltet er
+  farvet; browserens markering er væk imens, men fokus bliver i cellen, så tasterne fanges dér.
+- **⌘C** kopierer cellerne som TSV + en ren HTML-tabel (lander som celler i Excel/Word/Teams),
+  **⌘X** kopierer og tømmer, **Delete/Backspace** tømmer — kun de rørte rækker skrives om.
+- Esc, et klik eller en anden tast slipper markeringen. Tabellens linje er væk, mens et felt er
+  markeret.
+- En markering, der STARTER uden for tabellen (fra teksten over til teksten under), var allerede
+  browserens egen og tager hele tabellen med — den er uændret.
+- **Samme kode i dinu** (`pnh_tabel.js`): editoren skal altid være den samme begge steder.
