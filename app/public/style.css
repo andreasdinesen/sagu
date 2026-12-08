@@ -1362,6 +1362,13 @@ kbd {
    hvad et tryk goer. Uden den markering er der ingen forskel at se paa en
    blok, man selv har gjort raa, og en, porten aldrig slap ind. */
 .vt-md { padding: 3px 6px; }
+/* »Send to doda« i bundlinjen paa en telefon (p8, `visDodaMark`) - den
+   eneste knap, der kun staar der, mens noget er markeret, saa den skal ses. */
+.vt-doda {
+  display: inline-flex; align-items: center; gap: 4px;
+  color: var(--accent-text); background: var(--accent-soft); font-weight: 600;
+}
+.vt-doda svg { color: var(--accent); }
 .vt-md .md-maerke { display: block; }
 .vt-md[aria-pressed="true"],
 .vt-hel[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); }

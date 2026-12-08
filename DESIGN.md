@@ -4775,3 +4775,17 @@ markering kunne ikke forlade den celle, den startede i: et træk hen over tabell
 - En markering, der STARTER uden for tabellen (fra teksten over til teksten under), var allerede
   browserens egen og tager hele tabellen med — den er uændret.
 - **Samme kode i dinu** (`pnh_tabel.js`): editoren skal altid være den samme begge steder.
+
+## 73 · »Send to doda« i bundlinjen på en telefon (v126, 2026-12-08)
+
+På en iPhone landede den svævende knap oven på det markerede ord (Andreas' skærmbillede,
+2026-12-08). Med tastaturet oppe står værktøjslinjen lige over det, iOS lægger Klip/Kopier
+over markeringen og håndtagene under den — der er ingen plads tilbage, der ikke dækker noget.
+
+- Står `#blokVaerktoej` som `.bund` (telefonen, se `placerDokVaerktoejVedMarkoer`), vises
+  ingen svævende knap. I stedet indsættes `.vt-doda` som FØRSTE knap i linjen, så længe der
+  er en markering, og linjen rulles helt til venstre.
+- Begge knapper kalder `sendMarkeringTilDoda` (`mousedown`/`touchstart`, så markeringen
+  ikke er ryddet, før den læses).
+- Rulning fjerner kun den svævende knap — på en telefon ruller siden af sig selv, når
+  tastaturet kommer op, og knappen i linjen skal blive.

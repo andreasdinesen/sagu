@@ -626,6 +626,7 @@ let dodaMarkKnap = null;
 
 function skjulDodaMark() {
   if (dodaMarkKnap) { dodaMarkKnap.remove(); dodaMarkKnap = null; }
+  document.querySelectorAll('.vt-doda').forEach((x) => x.remove());
 }
 
 /** Markeringen som ÉN linje. En opgave er en linje, ikke et afsnit. */
@@ -687,6 +688,27 @@ function markeringSomOpgave() {
   return { tekst: tekst.slice(0, 500), afkortet: tekst.length > 500, rect: r.getBoundingClientRect() };
 }
 
+/** Markeringen -> en doda-opgave. Fælles for den svævende knap og linjens. */
+async function sendMarkeringTilDoda(e) {
+  e.preventDefault();
+  e.stopPropagation();
+  const nu = markeringSomOpgave();
+  skjulDodaMark();
+  if (!nu) return;
+  if (nu.afkortet) toast('That was long — the first 500 characters became the task.');
+  await sendOpgaveTilDoda(nu.tekst);
+  // Ryd markeringen, saa knappen ikke straks melder sig igen. I et
+  // tekstfelt betyder det at laegge markoeren ved markeringens slutning -
+  // `removeAllRanges` roerer ikke et textarea.
+  const felt2 = document.getElementById('blokFelt');
+  if (nu.iFelt && felt2) {
+    felt2.setSelectionRange(felt2.selectionEnd, felt2.selectionEnd);
+  } else {
+    const s = window.getSelection();
+    if (s) s.removeAllRanges();
+  }
+}
+
 function visDodaMark() {
   // Der stod en vagt her mod det åbne redigeringsfelt. Den er væk med vilje -
   // se markeringSomOpgave(): det er netop dér, man markerer.
@@ -695,6 +717,35 @@ function visDodaMark() {
   const m = markeringSomOpgave();
   if (!m) { skjulDodaMark(); return; }
 
+  /*
+   * Paa en telefon: IND i vaerktoejslinjen i bunden, ikke svaevende
+   * (Andreas, 2026-12-08, skaermbillede fra iPhone).
+   *
+   * Med tastaturet oppe staar linjen lige over det, og iOS lægger sin egen
+   * Klip/Kopier-menu over markeringen og haandtagene under den. Der er ikke
+   * en plads tilbage til en svaevende knap, der ikke daekker enten
+   * markeringen, et haandtag eller linjen - den landede oven paa ordet, man
+   * havde markeret. Som foerste knap i linjen daekker den ingenting.
+   */
+  const bundLinje = document.querySelector('#blokVaerktoej.bund');
+  if (bundLinje) {
+    if (dodaMarkKnap) { dodaMarkKnap.remove(); dodaMarkKnap = null; }
+    if (!bundLinje.querySelector('.vt-doda')) {
+      const k = document.createElement('button');
+      k.type = 'button';
+      k.tabIndex = -1;
+      k.className = 'vt-knap vt-tekst vt-doda';
+      k.title = 'Send the selection to doda as a task';
+      k.innerHTML = `${icon('tjek', 14)}<span>doda</span>`;
+      k.addEventListener('mousedown', sendMarkeringTilDoda);
+      k.addEventListener('touchstart', sendMarkeringTilDoda, { passive: false });
+      bundLinje.insertBefore(k, bundLinje.firstChild);
+      bundLinje.scrollLeft = 0;
+    }
+    return;
+  }
+  document.querySelectorAll('.vt-doda').forEach((x) => x.remove());
+
   if (!dodaMarkKnap) {
     dodaMarkKnap = document.createElement('button');
     dodaMarkKnap.className = 'mark-knap';
@@ -702,27 +753,8 @@ function visDodaMark() {
     dodaMarkKnap.innerHTML = `${icon('tjek', 15)}<span>Send to doda</span>`;
     // `mousedown`/`touchstart` og ikke `click`: et klik ville rydde
     // markeringen, FØR vi når at læse den.
-    const gaa = async (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const nu = markeringSomOpgave();
-      skjulDodaMark();
-      if (!nu) return;
-      if (nu.afkortet) toast('That was long — the first 500 characters became the task.');
-      await sendOpgaveTilDoda(nu.tekst);
-      // Ryd markeringen, saa knappen ikke straks melder sig igen. I et
-      // tekstfelt betyder det at laegge markoeren ved markeringens slutning -
-      // `removeAllRanges` roerer ikke et textarea.
-      const felt2 = document.getElementById('blokFelt');
-      if (nu.iFelt && felt2) {
-        felt2.setSelectionRange(felt2.selectionEnd, felt2.selectionEnd);
-      } else {
-        const s = window.getSelection();
-        if (s) s.removeAllRanges();
-      }
-    };
-    dodaMarkKnap.addEventListener('mousedown', gaa);
-    dodaMarkKnap.addEventListener('touchstart', gaa, { passive: false });
+    dodaMarkKnap.addEventListener('mousedown', sendMarkeringTilDoda);
+    dodaMarkKnap.addEventListener('touchstart', sendMarkeringTilDoda, { passive: false });
     document.body.appendChild(dodaMarkKnap);
   }
 
@@ -806,4 +838,8 @@ document.addEventListener('selectionchange', () => {
   }, 220);
 });
 // Ruller siden, står knappen det forkerte sted. Så er det bedre, den går væk.
-window.addEventListener('scroll', skjulDodaMark, { passive: true });
+// Kun den SVAEVENDE knap: den i bundlinjen staar, hvor den staar, og paa en
+// telefon ruller siden af sig selv, naar tastaturet kommer op.
+window.addEventListener('scroll', () => {
+  if (dodaMarkKnap) { dodaMarkKnap.remove(); dodaMarkKnap = null; }
+}, { passive: true });
