@@ -1579,8 +1579,52 @@ function dokKlik(e) {
   return dok.el.contains(e.target);
 }
 
+/**
+ * Paa en telefon: markoerens linje skal staa FRI af bundlinjen - med en
+ * linje luft under (Andreas, 2026-12-08: »den nederste linje bliver skjult
+ * af menuen«). Linjen ligger over tastaturet, og browseren ruller kun
+ * markoeren fri af TASTATURET, ikke af en linje, vi selv har lagt der.
+ *
+ * Kaldes kun, naar markoeren flytter sig, eller tastaturet kommer op - IKKE
+ * naar man selv ruller (`visualViewport` scroll): saa ville man blive hevet
+ * tilbage til markoeren, hver gang man kiggede et andet sted hen.
+ */
+function holdMarkoerFriAfBundlinje() {
+  if (!smalSkaerm() || !dokAktiv() || !dokHarFokus()) return;
+  const linje = document.querySelector('#tabelBar.bund, #blokVaerktoej.bund');
+  const sel = window.getSelection();
+  if (!linje || !sel || !sel.rangeCount) return;
+  const range = sel.getRangeAt(0).cloneRange();
+  range.collapse(false);
+  let r = range.getBoundingClientRect();
+  if (!r || (!r.height && !r.top)) {
+    // En tom linje har intet rektangel - saa afsnittet, markoeren staar i.
+    const n = range.endContainer;
+    const el = n && (n.nodeType === 1 ? n : n.parentElement);
+    if (!el || !dok.el.contains(el)) return;
+    r = el.getBoundingClientRect();
+  }
+  // En hel linje luft: markoerens hoejde er kun skriftens (~19 px), en
+  // linje i noten med linjeafstand er ~30. Maalt i 375 px: 19 px gav 28 px
+  // luft - mindre end en linje.
+  const luft = Math.max(36, (r.height || 20) * 2);
+  const graense = linje.getBoundingClientRect().top - luft - 8;
+  const for_langt = r.bottom - graense;
+  if (for_langt > 1) rulTil(rulletNed() + Math.ceil(for_langt));
+}
+
+let holdMarkoerTimer = null;
+function holdMarkoerFriSnart() {
+  clearTimeout(holdMarkoerTimer);
+  // Efter placeringen af linjen (samme haendelse) og efter browserens egen
+  // rulning til markoeren - ellers maales mod en linje, der stadig flytter sig.
+  holdMarkoerTimer = setTimeout(holdMarkoerFriAfBundlinje, 60);
+}
+
 // ÉN lytter for hele appen - ikke én pr. optegning.
 document.addEventListener('selectionchange', placerDokVaerktoejVedMarkoer);
+document.addEventListener('selectionchange', holdMarkoerFriSnart);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', holdMarkoerFriSnart);
 // Tastaturet paa en telefon aendrer den synlige del - linjen foelger med.
 if (window.visualViewport) {
   window.visualViewport.addEventListener('resize', placerDokVaerktoejVedMarkoer);

@@ -3029,6 +3029,11 @@ body.traekker { cursor: grabbing; user-select: none; }
   border-width: 1px 0 0; padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px));
 }
 body.dok-skriver .rulleknap { display: none; }
+/* Plads under noten, saa ogsaa den SIDSTE linje kan rulles op over
+   bundlinjen og tastaturet (`holdMarkoerFriAfBundlinje`). */
+@media (max-width: 900px) {
+  body.dok-skriver #noteBody { padding-bottom: 45vh; }
+}
 @media (max-width: 900px) {
   .blok-vaerktoej.dok-vaerktoej {
     flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch;

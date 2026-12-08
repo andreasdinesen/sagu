@@ -4789,3 +4789,16 @@ over markeringen og håndtagene under den — der er ingen plads tilbage, der ik
   ikke er ryddet, før den læses).
 - Rulning fjerner kun den svævende knap — på en telefon ruller siden af sig selv, når
   tastaturet kommer op, og knappen i linjen skal blive.
+
+## 74 · Markørens linje fri af bundlinjen på en telefon (v127, 2026-12-08)
+
+»Den nederste linje bliver skjult af menuen« (Andreas, 2026-12-08). Browseren ruller kun
+markøren fri af tastaturet, ikke af vores egen linje over det.
+
+- `holdMarkoerFriAfBundlinje` (p16) ruller, så markøren står mindst `max(36, 2 × højde)` + 8 px
+  over `#blokVaerktoej.bund`/`#tabelBar.bund`. En tom linje måles på sit afsnit.
+- Kaldes ved `selectionchange` og `visualViewport` **resize** (tastaturet) — aldrig ved
+  `visualViewport` scroll, ellers blev man hevet tilbage, når man selv rullede væk.
+- `body.dok-skriver #noteBody { padding-bottom: 45vh }` under 900 px, så også den sidste linje
+  kan rulles op.
+- Samme kode i dinu (v21).
