@@ -201,6 +201,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **128** | **»Send to doda« står i værktøjslinjen — også på en computer.** Markerer man tekst, kommer knappen ind som første knap i linjen i stedet for at svæve under markeringen og dække teksten. Er der ingen linje fremme, svæver den som før. |
 | **127** | **Linjen, man skriver på, bliver over bundlinjen på mobil.** Noten ruller, så markøren altid står med en linje luft over værktøjslinjen og tastaturet — også notens sidste linje. Ruller man selv væk, bliver man ikke hevet tilbage. |
 | **126** | **»Send to doda« på mobil står i værktøjslinjen.** På en telefon lagde knappen sig oven på det markerede ord, under iOS' egen Klip/Kopier-menu. Nu er den en fremhævet »✓ doda« forrest i linjen over tastaturet, så længe noget er markeret. Desktop er uændret. |
 | **125** | **Markér flere celler i en tabel og kopiér dem.** Træk hen over cellerne, Shift+klik, Shift+pil eller ⌘A to gange (først cellen, så hele tabellen). ⌘C kopierer dem som celler (Excel, Word, Teams), ⌘X kopierer og tømmer, Delete tømmer. Før kunne et træk ikke komme ud af den celle, det startede i. |

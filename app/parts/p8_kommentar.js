@@ -727,10 +727,19 @@ function visDodaMark() {
    * markeringen, et haandtag eller linjen - den landede oven paa ordet, man
    * havde markeret. Som foerste knap i linjen daekker den ingenting.
    */
-  const bundLinje = document.querySelector('#blokVaerktoej.bund');
-  if (bundLinje) {
+  /*
+   * Og paa en computer: OGSAA ind i vaerktoejslinjen, naar der staar en
+   * (Andreas, 2026-12-10, skaermbillede). Den svaevende knap stod for sig
+   * selv lige under markeringen og daekkede linkboblen og teksten under -
+   * mens linjen lige over havde plads til én knap mere. Den svaevende knap
+   * er nu kun noedudgangen, naar ingen linje er fremme.
+   */
+  const vtLinje = [...document.querySelectorAll('#blokVaerktoej, #tabelBar')]
+    .find((el) => { const r = el.getBoundingClientRect(); return r.width && r.height; });
+  if (vtLinje) {
     if (dodaMarkKnap) { dodaMarkKnap.remove(); dodaMarkKnap = null; }
-    if (!bundLinje.querySelector('.vt-doda')) {
+    if (!vtLinje.querySelector('.vt-doda')) {
+      document.querySelectorAll('.vt-doda').forEach((x) => x.remove());
       const k = document.createElement('button');
       k.type = 'button';
       k.tabIndex = -1;
@@ -739,8 +748,16 @@ function visDodaMark() {
       k.innerHTML = `${icon('tjek', 14)}<span>doda</span>`;
       k.addEventListener('mousedown', sendMarkeringTilDoda);
       k.addEventListener('touchstart', sendMarkeringTilDoda, { passive: false });
-      bundLinje.insertBefore(k, bundLinje.firstChild);
-      bundLinje.scrollLeft = 0;
+      const skel = document.createElement('span');
+      skel.className = 'vt-skel vt-doda-skel vt-doda';
+      skel.setAttribute('aria-hidden', 'true');
+      vtLinje.insertBefore(skel, vtLinje.firstChild);
+      vtLinje.insertBefore(k, skel);
+      vtLinje.scrollLeft = 0;
+      // Linjen blev bredere - staar den svaevende ved markoeren, skal den
+      // maales og placeres igen, saa den ikke stikker ud over kanten.
+      if (vtLinje.classList.contains('dok-vaerktoej') && !vtLinje.classList.contains('bund')
+        && typeof placerDokVaerktoejVedMarkoer === 'function') placerDokVaerktoejVedMarkoer();
     }
     return;
   }

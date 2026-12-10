@@ -4802,3 +4802,16 @@ markøren fri af tastaturet, ikke af vores egen linje over det.
 - `body.dok-skriver #noteBody { padding-bottom: 45vh }` under 900 px, så også den sidste linje
   kan rulles op.
 - Samme kode i dinu (v21).
+
+## 75 · »Send to doda« i værktøjslinjen — også på en computer (v128, 2026-12-10)
+
+»Kan du flytte "send to doda" op i menu bjælken i stedet for at den er for sig selv?«
+(Andreas, 2026-12-10, skærmbillede). Den svævende knap stod under markeringen og dækkede
+linkboblen og teksten, mens værktøjslinjen lige over havde plads.
+
+- §73 gælder nu overalt: står `#blokVaerktoej` eller `#tabelBar` fremme (målt: bredde og
+  højde > 0), indsættes `.vt-doda` som FØRSTE knap i linjen med en skillestreg efter, og der
+  vises ingen svævende knap. Den svævende knap er kun nødudgangen, når ingen linje er fremme.
+- Den svævende linje på en computer bliver bredere, så den placeres igen
+  (`placerDokVaerktoejVedMarkoer`).
+- Kun p8 (ikke editor-delt kode), så dinu er uberørt.
