@@ -201,6 +201,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **129** | **Cache-stemplerne følger med.** v128 blev udgivet uden de nye stempler i `index.html` og `sw.js`, så browsere kunne blive hængende i v127. Samme funktion som v128. |
 | **128** | **»Send to doda« står i værktøjslinjen — også på en computer.** Markerer man tekst, kommer knappen ind som første knap i linjen i stedet for at svæve under markeringen og dække teksten. Er der ingen linje fremme, svæver den som før. |
 | **127** | **Linjen, man skriver på, bliver over bundlinjen på mobil.** Noten ruller, så markøren altid står med en linje luft over værktøjslinjen og tastaturet — også notens sidste linje. Ruller man selv væk, bliver man ikke hevet tilbage. |
 | **126** | **»Send to doda« på mobil står i værktøjslinjen.** På en telefon lagde knappen sig oven på det markerede ord, under iOS' egen Klip/Kopier-menu. Nu er den en fremhævet »✓ doda« forrest i linjen over tastaturet, så længe noget er markeret. Desktop er uændret. |
