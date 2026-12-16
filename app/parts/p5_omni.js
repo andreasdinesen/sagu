@@ -204,7 +204,7 @@ function markoerForslag(raa) {
     navn: x.name,
     ikon: x.icon || '📓',
     etiket: x.name,
-    under: 'put the new note here',
+    under: omni.mode === '*' ? 'put the new note here' : 'search only here',
   }));
 }
 
@@ -262,8 +262,23 @@ function klikPaaBog(id) {
   opfriskSoegeBog();
 }
 
+/**
+ * Den bog, man har SKREVET i soegningen: `EMC /TrioWiki` - eller null.
+ *
+ * Foer gik `/TrioWiki` med til serveren som et almindeligt ord, saa kun noter,
+ * der selv NAEVNTE bogen, blev fundet (Andreas, 2026-12-16). Den skrevne bog
+ * vinder over Tab-valget: den staar i feltet, saa det er den, man mener.
+ */
+function skrevetBog() {
+  const el = omniEl();
+  if (!el || omni.mode) return null;
+  return plukBog(el.value, state.notebooks).bog;
+}
+
 /** Den bog, soegningen er afgraenset til lige nu - eller null. */
 function soegeBog() {
+  const skrevet = skrevetBog();
+  if (skrevet) return skrevet;
   const bog = aktuelBog();
   return bog && omni.kunBog === bog.id ? bog : null;
 }
@@ -275,6 +290,7 @@ function aktuelNote() {
 
 /** Den note, soegningen er afgraenset til lige nu - eller null. */
 function soegeNote() {
+  if (skrevetBog()) return null;
   const n = aktuelNote();
   return n && omni.kunNote === n.id ? n : null;
 }
@@ -285,9 +301,11 @@ function soegeNote() {
  * »Kan det laves saa naar man staar paa en note at man ogsaa kan goere saa
  * man kun soeger i den?« (Andreas, 2026-10-07). Et trin, der ikke findes
  * (ingen bog, ingen aaben note), springes over - saa er det bare to trin,
- * som foer.
+ * som foer. Har man SKREVET en bog, er valget truffet, og der er intet at
+ * skifte til.
  */
 function omfangTrin() {
+  if (skrevetBog()) return [null];
   const trin = [null];
   if (aktuelBog()) trin.push('bog');
   if (aktuelNote()) trin.push('note');
@@ -538,7 +556,10 @@ async function opdaterOmni() {
     const mit = ++omni.token;
     try {
       const bog = soegeBog();
-      const d = await api('GET', `/api/v1/search?q=${encodeURIComponent(raa)}&preview=1`
+      // `/bog` er en afgraensning, ikke et ord at lede efter. Rammer den ingen
+      // bog, lader `plukBog` teksten staa - `/etc/hosts` skal kunne findes.
+      const q = plukBog(raa, state.notebooks).tekst;
+      const d = await api('GET', `/api/v1/search?q=${encodeURIComponent(q)}&preview=1`
         + (bog ? `&notebook=${encodeURIComponent(bog.id)}` : ''));
       // Et AELDRE svar maa aldrig overskrive et nyere.
       if (mit !== omni.token) return;

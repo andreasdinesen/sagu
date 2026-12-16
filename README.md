@@ -201,6 +201,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **130** | **`EMC /TrioWiki` søger i hele notesbogen.** `/notesbog` i en søgning blev læst som et almindeligt ord, så kun noter, der selv nævnte bogen, blev fundet. Nu afgrænser den præcis som »In TrioWiki«-knappen — også `/"to ord"`. Findes bogen ikke, er det stadig et søgeord. |
 | **129** | **Cache-stemplerne følger med.** v128 blev udgivet uden de nye stempler i `index.html` og `sw.js`, så browsere kunne blive hængende i v127. Samme funktion som v128. |
 | **128** | **»Send to doda« står i værktøjslinjen — også på en computer.** Markerer man tekst, kommer knappen ind som første knap i linjen i stedet for at svæve under markeringen og dække teksten. Er der ingen linje fremme, svæver den som før. |
 | **127** | **Linjen, man skriver på, bliver over bundlinjen på mobil.** Noten ruller, så markøren altid står med en linje luft over værktøjslinjen og tastaturet — også notens sidste linje. Ruller man selv væk, bliver man ikke hevet tilbage. |

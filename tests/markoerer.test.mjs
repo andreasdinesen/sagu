@@ -154,3 +154,39 @@ test('notesbogen plukkes FOER soegetolken', () => {
   assert.ok(efter.indexOf('saguSoeg.tolk(b.tekst)') > -1,
     'soegetolken skal koere PAA resultatet af plukBog - ikke omvendt');
 });
+
+/* ============================================== `/bog` i en soegning ==== */
+
+/** Scope-funktionerne fra kilden, med et felt, der indeholder `vaerdi`. */
+function scope(vaerdi, omni = {}) {
+  const navne = ['const BOG_MOENSTER', 'function findBog(', 'function plukBog(', 'function skrevetBog(',
+    'function soegeBog(', 'function soegeNote(', 'function omfangTrin('];
+  const kode = navne.map((n) => {
+    const i = p5.indexOf(n);
+    assert.ok(i > -1, `${n} findes ikke`);
+    return n.startsWith('const') ? p5.slice(i, p5.indexOf('\n', i)) : p5.slice(i, p5.indexOf('\n}', i) + 2);
+  }).join('\n');
+  return new Function('omniEl', 'omni', 'state', 'aktuelBog', 'aktuelNote',
+    `${kode}\nreturn { bog: soegeBog(), note: soegeNote(), trin: omfangTrin() };`)(
+    () => ({ value: vaerdi }), { mode: null, ...omni }, { notebooks: BOEGER },
+    () => BOEGER[0], () => ({ id: 'aaben' }),
+  );
+}
+
+test('en skrevet /bog afgraenser soegningen og vinder over Tab-valget', () => {
+  const maal = BOEGER.find((b) => b.name === 'TDCE noter');
+  for (const valg of [{}, { kunBog: BOEGER[0].id }, { kunNote: 'aaben' }]) {
+    const r = scope('EMC /"TDCE noter"', valg);
+    assert.equal(r.bog && r.bog.id, maal.id);
+    assert.equal(r.note, null);
+    assert.deepEqual(r.trin, [null], 'Tab har intet at skifte til');
+  }
+  // Uden en bog, der findes, gaelder Tab-valget som foer.
+  assert.equal(scope('EMC /findes-ikke').bog, null);
+  assert.equal(scope('EMC', { kunNote: 'aaben' }).note.id, 'aaben');
+});
+
+test('/bog sendes ikke med som soegeord', () => {
+  const i = p5.indexOf('/api/v1/search?q=');
+  assert.match(p5.slice(i - 400, i + 60), /const q = plukBog\(raa, state\.notebooks\)\.tekst;[\s\S]*encodeURIComponent\(q\)/);
+});

@@ -362,6 +362,8 @@ function sideSoeg() {
         <tr><td><code>-word</code></td><td>notes without it</td></tr>
         <tr><td><code>tag:drift</code></td><td>only notes with that tag</td></tr>
         <tr><td><code>in:Hjorten</code></td><td>only in that notebook, or under that page</td></tr>
+        <tr><td><code>word /Drift</code></td><td>only in that notebook —
+          <code>/"two words"</code> for a longer name</td></tr>
         <tr><td><code>updated:&lt;30d</code></td><td>changed within 30 days (also <code>w</code>, <code>m</code>, <code>y</code>)</td></tr>
         <tr><td><code>has:code</code></td><td>also <code>image</code>, <code>link</code>, <code>todo</code>, <code>table</code></td></tr>
         <tr><td><code>* title</code></td><td>create a note with that title</td></tr>
@@ -373,9 +375,9 @@ function sideSoeg() {
           * og de skal staa som det, man faktisk taster, med citaterne paa det
           * navn, der har mellemrum.
           */ ''}
-        <tr><td><code>title /Drift</code></td><td>the new note goes in that notebook —
+        <tr><td><code>* title /Drift</code></td><td>the new note goes in that notebook —
           <code>/"two words"</code> for a longer name</td></tr>
-        <tr><td><code>title #drift</code></td><td>the new note gets that tag</td></tr>
+        <tr><td><code>* title #drift</code></td><td>the new note gets that tag</td></tr>
       </table>
       <p class="meta saetning" style="margin-top:12px">A word inside a word is found too:
       searching <code>inventory</code> finds a note that only says <code>keepInventory</code>.

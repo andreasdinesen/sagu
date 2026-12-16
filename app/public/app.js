@@ -7990,7 +7990,7 @@ function dokNyTabel() {
    NB: interfacet er ENGELSK - som doda, og ogsaa den ramme, kollegaerne ser
    i wikien. Koden, kommentarerne og dokumenterne er dansk. */
 
-const APP_VERSION = 129;
+const APP_VERSION = 130;
 
 /* Mobilgraensen bor to steder: her og i style.css. Holdes de ikke i trit,
    folder menuknappen sidebaren sammen paa en iPad, hvor CSS'en tror, den er
@@ -10016,6 +10016,8 @@ function sideSoeg() {
         <tr><td><code>-word</code></td><td>notes without it</td></tr>
         <tr><td><code>tag:drift</code></td><td>only notes with that tag</td></tr>
         <tr><td><code>in:Hjorten</code></td><td>only in that notebook, or under that page</td></tr>
+        <tr><td><code>word /Drift</code></td><td>only in that notebook —
+          <code>/"two words"</code> for a longer name</td></tr>
         <tr><td><code>updated:&lt;30d</code></td><td>changed within 30 days (also <code>w</code>, <code>m</code>, <code>y</code>)</td></tr>
         <tr><td><code>has:code</code></td><td>also <code>image</code>, <code>link</code>, <code>todo</code>, <code>table</code></td></tr>
         <tr><td><code>* title</code></td><td>create a note with that title</td></tr>
@@ -10027,9 +10029,9 @@ function sideSoeg() {
           * og de skal staa som det, man faktisk taster, med citaterne paa det
           * navn, der har mellemrum.
           */ ''}
-        <tr><td><code>title /Drift</code></td><td>the new note goes in that notebook —
+        <tr><td><code>* title /Drift</code></td><td>the new note goes in that notebook —
           <code>/"two words"</code> for a longer name</td></tr>
-        <tr><td><code>title #drift</code></td><td>the new note gets that tag</td></tr>
+        <tr><td><code>* title #drift</code></td><td>the new note gets that tag</td></tr>
       </table>
       <p class="meta saetning" style="margin-top:12px">A word inside a word is found too:
       searching <code>inventory</code> finds a note that only says <code>keepInventory</code>.
@@ -16995,7 +16997,7 @@ function markoerForslag(raa) {
     navn: x.name,
     ikon: x.icon || '📓',
     etiket: x.name,
-    under: 'put the new note here',
+    under: omni.mode === '*' ? 'put the new note here' : 'search only here',
   }));
 }
 
@@ -17053,8 +17055,23 @@ function klikPaaBog(id) {
   opfriskSoegeBog();
 }
 
+/**
+ * Den bog, man har SKREVET i soegningen: `EMC /TrioWiki` - eller null.
+ *
+ * Foer gik `/TrioWiki` med til serveren som et almindeligt ord, saa kun noter,
+ * der selv NAEVNTE bogen, blev fundet (Andreas, 2026-12-16). Den skrevne bog
+ * vinder over Tab-valget: den staar i feltet, saa det er den, man mener.
+ */
+function skrevetBog() {
+  const el = omniEl();
+  if (!el || omni.mode) return null;
+  return plukBog(el.value, state.notebooks).bog;
+}
+
 /** Den bog, soegningen er afgraenset til lige nu - eller null. */
 function soegeBog() {
+  const skrevet = skrevetBog();
+  if (skrevet) return skrevet;
   const bog = aktuelBog();
   return bog && omni.kunBog === bog.id ? bog : null;
 }
@@ -17066,6 +17083,7 @@ function aktuelNote() {
 
 /** Den note, soegningen er afgraenset til lige nu - eller null. */
 function soegeNote() {
+  if (skrevetBog()) return null;
   const n = aktuelNote();
   return n && omni.kunNote === n.id ? n : null;
 }
@@ -17076,9 +17094,11 @@ function soegeNote() {
  * »Kan det laves saa naar man staar paa en note at man ogsaa kan goere saa
  * man kun soeger i den?« (Andreas, 2026-10-07). Et trin, der ikke findes
  * (ingen bog, ingen aaben note), springes over - saa er det bare to trin,
- * som foer.
+ * som foer. Har man SKREVET en bog, er valget truffet, og der er intet at
+ * skifte til.
  */
 function omfangTrin() {
+  if (skrevetBog()) return [null];
   const trin = [null];
   if (aktuelBog()) trin.push('bog');
   if (aktuelNote()) trin.push('note');
@@ -17329,7 +17349,10 @@ async function opdaterOmni() {
     const mit = ++omni.token;
     try {
       const bog = soegeBog();
-      const d = await api('GET', `/api/v1/search?q=${encodeURIComponent(raa)}&preview=1`
+      // `/bog` er en afgraensning, ikke et ord at lede efter. Rammer den ingen
+      // bog, lader `plukBog` teksten staa - `/etc/hosts` skal kunne findes.
+      const q = plukBog(raa, state.notebooks).tekst;
+      const d = await api('GET', `/api/v1/search?q=${encodeURIComponent(q)}&preview=1`
         + (bog ? `&notebook=${encodeURIComponent(bog.id)}` : ''));
       // Et AELDRE svar maa aldrig overskrive et nyere.
       if (mit !== omni.token) return;

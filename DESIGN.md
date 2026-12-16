@@ -822,6 +822,11 @@ Legenden nævner Tab, kun når der er en bog at skifte til.
 - **»Create …« lander i bogen**, når man søger i den og ikke selv har skrevet
   `/bog`. Har man ledt i Privat uden at finde noget, er det dér, noten hører hjemme
   — samme tanke som `tag:`-filteret, der følger med over i den nye note.
+- **`EMC /TrioWiki` er den samme afgrænsning** (v130, Andreas 2026-12-16). Før gik
+  `/TrioWiki` med til serveren som et søgeord, så kun noter, der selv nævnte bogen, blev
+  fundet — mens »Create …«-rækken læste den som en notesbog. Nu plukkes den ud
+  (`skrevetBog`), bogens id sendes som `?notebook=`, og den vinder over Tab-valget.
+  Rammer `/navn` ingen bog, er det stadig et ord (`/etc/hosts`).
 - **Tredje trin: »In this note«** (v107, Andreas 2026-10-07). Står man i en note,
   går Tab rundt: alle noter → bogen → denne note → alle noter. Et trin uden indhold
   (ingen bog, ingen åben note) springes over. Valget hører til ÉN note, som bogen
