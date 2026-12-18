@@ -277,7 +277,34 @@ function opret(srv) {
 
   function nulstil(uid) { samtaler.delete(uid); }
 
-  return { opsaetning, offentlig, forbind, afbryd, spoerg, godkend, nulstil };
+  /**
+   * Ét spoergsmaal, ét svar - uden vaerktoejer og uden samtale. Bruges af
+   * GitHub-overblikket til resuméer (DESIGN.md §76). Samme noegle, samme model.
+   * @returns {{ok:true, tekst}|{ok:false, kode}}
+   */
+  async function skriv(uid, system, tekst, maks) {
+    const o = opsaetning(uid);
+    if (!o.connected) return { ok: false, kode: 'not_connected' };
+    const input = String(tekst || '').slice(0, 60000);
+    if (o.provider === 'anthropic') {
+      const krop = { model: o.model, max_tokens: maks || 1024, system, messages: [{ role: 'user', content: input }] };
+      if (MED_FALLBACK.has(o.model)) krop.fallbacks = 'default';
+      const r = await hentJson(`${ANTHROPIC}/v1/messages`, { method: 'POST', headers: anthropicHoveder(o.key, o.model), body: JSON.stringify(krop) });
+      if (!r.ok) return r;
+      if (r.data.stop_reason === 'refusal') return { ok: false, kode: 'refusal' };
+      return { ok: true, tekst: (r.data.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('\n\n').trim() };
+    }
+    const r = await hentJson(`${openaiBase(o)}/chat/completions`, {
+      method: 'POST',
+      headers: Object.assign({ 'content-type': 'application/json' }, o.key && o.key !== 'none' ? { Authorization: `Bearer ${o.key}` } : {}),
+      body: JSON.stringify({ model: o.model, messages: [{ role: 'system', content: system }, { role: 'user', content: input }] }),
+    });
+    if (!r.ok) return r;
+    const m = ((r.data.choices || [])[0] || {}).message || {};
+    return { ok: true, tekst: String(m.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim() };
+  }
+
+  return { opsaetning, offentlig, forbind, afbryd, spoerg, godkend, nulstil, skriv };
 }
 
 module.exports = { opret, UDBYDERE, STANDARDMODEL };

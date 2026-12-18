@@ -2861,6 +2861,115 @@ async function frysGhAdresser() {
   return true;
 }
 
+/* ------------------------------------------------ GitHub-overblikket (§76) */
+
+/*
+ * Kortet i Settings → GitHub: hvor tit, resuméer, sproget, »Sync now« og
+ * en regel pr. repo. Mens et job koerer, spoerges der hvert 3. sekund - jobbet
+ * bor paa serveren og overlever, at siden lukkes (RUNE-ERFARINGER §6c).
+ */
+let ghSynkPoll = null;
+
+const GH_MODE_TEKST = {
+  auto: 'Auto', scripts: 'One note per script', repo: 'Repository only', skip: 'Skip',
+};
+
+function ghTid(s) {
+  if (!s) return '—';
+  return new Date(s * 1000).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function ghResultatTekst(r) {
+  if (!r) return 'Not run yet.';
+  const dele = [`${r.repoer} repositories`, `${r.oprettet} new`, `${r.opdateret} updated`];
+  if (r.arkiveret) dele.push(`${r.arkiveret} archived`);
+  if (r.resumeer) dele.push(`${r.resumeer} summaries written`);
+  if (r.venter) dele.push(`${r.venter} summaries left for the next run`);
+  dele.push(`${r.kald} GitHub requests`);
+  let t = `${ghTid(r.at)}: ${dele.join(' · ')}.`;
+  if (!r.ok) t += ` Stopped: ${r.error}`;
+  if (r.aiError) {
+    const ai = { bad_key: 'the AI key was rejected', rate: 'the AI provider said »too many requests«',
+      not_connected: 'no AI is connected', unreachable: 'the AI provider could not be reached' };
+    t += ` Summaries: ${ai[r.aiError] || `the AI answered ${r.aiError}`}.`;
+  }
+  return t;
+}
+
+async function tegnGhSynk() {
+  const host = document.getElementById('ghSynkHost');
+  if (!host) return;
+  let s;
+  try { s = await api('GET', '/api/v1/github/sync'); } catch { host.innerHTML = ''; return; }
+
+  const valg = (v, t) => `<option value="${v}"${s.every === v ? ' selected' : ''}>${t}</option>`;
+  const sprog = ['Danish', 'English'].includes(s.language) ? ['Danish', 'English'] : [s.language, 'Danish', 'English'];
+  const reposHtml = (s.repos || []).length ? `
+    <details class="gh-repos" style="margin-top:12px">
+      <summary>Repositories (${s.repos.length})</summary>
+      <div class="tablewrap" style="margin-top:8px"><table class="data">
+        <thead><tr><th>Repository</th><th>Found</th><th>Rule</th></tr></thead>
+        <tbody>${s.repos.map((r) => `<tr>
+          <td>${esc(r.name)}${r.private ? ' <span class="meta">private</span>' : ''}${r.fork ? ' <span class="meta">fork</span>' : ''}</td>
+          <td>${r.skipped ? 'skipped' : r.detected === 'scripts' ? `${r.scripts} scripts` : r.detected === 'repo' ? 'application' : '—'}</td>
+          <td><select class="input" data-ghregel="${esc(r.repo)}">${Object.keys(GH_MODE_TEKST).map((m) =>
+            `<option value="${m}"${(r.rule || 'auto') === m ? ' selected' : ''}>${GH_MODE_TEKST[m]}</option>`).join('')}</select></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    </details>` : '';
+
+  host.innerHTML = `
+  <h2>GitHub overview</h2>
+  <div class="card">
+    <p class="meta saetning">Keeps a notebook called <strong>GitHub</strong> with a page for
+    each of your repositories and — in a collection of scripts — a page for each script: what
+    it says about itself, its parameters and functions, and the code. Everything above
+    <code>## Details</code> on a page is yours; the rest is rewritten when the file changes.
+    These pages cannot be published.</p>
+    <label class="field"><span>Sync</span>
+      <select class="input" id="ghSynkHvor">${valg('off', 'Off — only when I press Sync now')}${valg('1', 'Every day')}${valg('7', 'Every 7 days')}</select></label>
+    <label class="switch" style="margin-top:10px"><input type="checkbox" id="ghSynkAi"${s.summaries ? ' checked' : ''}>
+      <span>Write a summary of each new or changed script with my AI
+      ${s.aiConnected ? '' : '<strong>(connect an AI under »Ask« first)</strong>'}</span></label>
+    <p class="meta saetning">The code is sent to your AI provider, with your own key. A summary
+    you have edited yourself is never written over.</p>
+    <label class="field"><span>Language of the summaries</span>
+      <select class="input" id="ghSynkSprog">${sprog.map((l) => `<option${l === s.language ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+    <div class="btnrow" style="margin-top:12px">
+      <button class="btn primary" id="ghSynkKoer"${s.running ? ' disabled' : ''}>${s.running ? 'Syncing…' : 'Sync now'}</button>
+      ${s.notebookId ? `<a class="btn" href="#notebook-${esc(s.notebookId)}">Open the notebook</a>` : ''}
+    </div>
+    <p class="meta saetning" id="ghSynkStatus">${s.running && s.progress
+      ? `Syncing — ${s.progress.step === 'notes' ? 'writing pages' : 'reading repositories'} ${s.progress.done} of ${s.progress.total}…`
+      : esc(ghResultatTekst(s.result))}${!s.running && s.next ? ` Next run: ${esc(ghTid(s.next))}.` : ''}</p>
+    ${reposHtml}
+  </div>`;
+
+  const gem = async (felter) => {
+    try { await api('POST', '/api/v1/github/sync/settings', felter); toast('Saved.'); } catch (ex) { toast(ex.message); }
+  };
+  document.getElementById('ghSynkHvor').addEventListener('change', (e) => gem({ every: e.target.value }));
+  document.getElementById('ghSynkAi').addEventListener('change', (e) => gem({ summaries: e.target.checked }));
+  document.getElementById('ghSynkSprog').addEventListener('change', (e) => gem({ language: e.target.value }));
+  host.querySelectorAll('[data-ghregel]').forEach((el) => el.addEventListener('change', async () => {
+    const regler = {};
+    host.querySelectorAll('[data-ghregel]').forEach((x) => { regler[x.dataset.ghregel] = x.value; });
+    await gem({ rules: regler });
+  }));
+  document.getElementById('ghSynkKoer').addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { await api('POST', '/api/v1/github/sync/run', {}); } catch (ex) { toast(ex.message); }
+    tegnGhSynk();
+  });
+
+  clearTimeout(ghSynkPoll);
+  if (s.running) {
+    ghSynkPoll = setTimeout(() => {
+      if (document.getElementById('ghSynkHost')) tegnGhSynk();
+    }, 3000);
+  }
+}
+
 /* ---- p12_polering.js ---- */
 'use strict';
 /*
@@ -7990,7 +8099,7 @@ function dokNyTabel() {
    NB: interfacet er ENGELSK - som doda, og ogsaa den ramme, kollegaerne ser
    i wikien. Koden, kommentarerne og dokumenterne er dansk. */
 
-const APP_VERSION = 130;
+const APP_VERSION = 131;
 
 /* Mobilgraensen bor to steder: her og i style.css. Holdes de ikke i trit,
    folder menuknappen sidebaren sammen paa en iPad, hvor CSS'en tror, den er
@@ -10468,7 +10577,8 @@ async function sideSettings() {
     exist«, which is why a missing token looks like a missing file. With a token: 5.000 an
     hour, and your private repositories. A token with <em>read-only</em> access to contents
     is enough; it is tested before it is saved, and it never leaves this server again.</p>
-  </div>`;
+  </div>
+  ${g.connected ? '<div id="ghSynkHost"></div>' : ''}`;
   } catch { /* vist som tom */ }
 
   return fanebarHtml() + `
@@ -10800,6 +10910,8 @@ function bindSettings() {
       } catch (ex) { toast(ex.message); ghGem.disabled = false; }
     });
   }
+
+  if (document.getElementById('ghSynkHost')) tegnGhSynk();
 
   const ghFjern = document.getElementById('ghFjern');
   if (ghFjern) {

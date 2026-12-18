@@ -50,6 +50,7 @@ Den samme forklaring står kort på engelsk på login-siden under »Why “Sagu�
 | **Flerbruger** | `user_id` i dataadgangen selv, adgangsnøgler med scopes, passkeys, totrinsbekræftelse med nødkoder — alt sammen pr. konto. En administrator kan sætte et nyt kodeord på en anden konto uden at røre dens nøgler |
 | **Deling** | Del en side — og det under den — med en anden konto, som læse eller skrive. Arven regnes af træet, så en underside lavet bagefter kommer med. Ejerskifte flytter hele undertræet |
 | **GitHub** | En fil-adresse på sin egen linje bliver til koden — **frosset til den commit, den pegede på**, så noten bliver ved med at forklare den kode, den blev skrevet om. Issues og PR-er bliver til chips med titel og tilstand |
+| **GitHub-overblik** | Notesbogen »GitHub« med én side pr. repo og — i en script-samling — én pr. script: det, scriptet siger om sig selv, parametre, funktioner og den frosne kode. Kører når du trykker, hver dag eller hver 7. dag, og spørger kun GitHub om det, der er ændret. Din egen AI (»Ask«) kan skrive et resumé af hvert nyt eller ændret script; et resumé, du selv har rettet, skrives aldrig over. Siderne kan ikke udgives |
 | **Tastatur** | Enkelttaster uden ⌘/Ctrl, og en oversigt på `?` der er **genereret** af det samme bord, tasterne bruger |
 | **Offline** | Hele appen kan læses uden net — træet, favoritterne og noterne med tekst og mærker. Rettelser parkeres på enheden og sendes, når nettet kommer igen; er siden ændret et andet sted i mellemtiden, får du begge tekster at se og vælger selv. På telefonen henter et træk nedad nye data — ikke siden, så den åbne note og køen af rettelser overlever |
 | **API** | Skrevet til en iPhone-genvej med ét tekstfelt: fangst som JSON, formulardata, ren tekst eller `?text=`, `?format=md` ud, `changes?since=` med slettede id'er — og en indbygget guide med færdige opskrifter. Et bogmærke, »Save to Sagu«, gemmer en side eller en markering fra en hvilken som helst browser |
@@ -152,6 +153,7 @@ app/
   doda.js          broen til opgave-appen
   qlk.js           broen til kortlink-appen (kortlinks, QR-koder, rens af adresser)
   github.js        kode og sager i en note; ETag-cache, frossen commit-sha
+  github_synk.js   GitHub-overblikket: repoer og scripts → noter, AI-resuméer, døgnjob
   mcp.js           ti værktøjer over JSON-RPC
   oauth.js         OAuth 2.1 — motoren kender hverken database eller HTTP
   totp.js          totrinsbekræftelse — kopieret råt fra doda, nul pakker
@@ -201,6 +203,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **131** | **GitHub-overblik.** Notesbogen »GitHub« får én side pr. repo og — i en script-samling — én pr. script med det, scriptet siger om sig selv, parametre, funktioner og den frosne kode. Kører når du trykker, hver dag eller hver 7. dag (Settings → Connections), og spørger kun GitHub om det, der er ændret. Din egen AI kan skrive et resumé af hvert nyt eller ændret script; et resumé, du selv har rettet, skrives aldrig over. Siderne kan ikke udgives. |
 | **130** | **`EMC /TrioWiki` søger i hele notesbogen.** `/notesbog` i en søgning blev læst som et almindeligt ord, så kun noter, der selv nævnte bogen, blev fundet. Nu afgrænser den præcis som »In TrioWiki«-knappen — også `/"to ord"`. Findes bogen ikke, er det stadig et søgeord. |
 | **129** | **Cache-stemplerne følger med.** v128 blev udgivet uden de nye stempler i `index.html` og `sw.js`, så browsere kunne blive hængende i v127. Samme funktion som v128. |
 | **128** | **»Send to doda« står i værktøjslinjen — også på en computer.** Markerer man tekst, kommer knappen ind som første knap i linjen i stedet for at svæve under markeringen og dække teksten. Er der ingen linje fremme, svæver den som før. |

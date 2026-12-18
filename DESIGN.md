@@ -4820,3 +4820,75 @@ linkboblen og teksten, mens værktøjslinjen lige over havde plads.
 - Den svævende linje på en computer bliver bredere, så den placeres igen
   (`placerDokVaerktoejVedMarkoer`).
 - Kun p8 (ikke editor-delt kode), så dinu er uberørt.
+
+## 76 · GitHub-overblik: én note pr. script, resumé fra AI (2026-12-18)
+
+»Jeg vil gerne have et bedre overblik over mine scripts/koder som ligger på github og
+muligheden for at kunne få lavet nogle gode beskrivelser til mine scripts af claude«
+(Andreas, 2026-12-18). Importen skal kunne køre én gang i døgnet eller hver 7. dag.
+
+**Formen.** Notesbogen **»GitHub«** (laves selv, id i `gh_sync_notebook`) har én side
+pr. repo og — i script-samlinger — én underside pr. script. Et repo er en
+**script-samling**, når roden ikke har app-markører (`package.json`, `build_rune.py`,
+`pyproject.toml`, `setup.py`, `go.mod`, `Cargo.toml`, `Dockerfile`) og der er 1–60
+script-filer. Ellers får det kun repo-siden: doda med hundredvis af `.js` skal ikke blive
+hundredvis af noter. Gættet kan overstyres pr. repo (Auto / One note per script /
+Repository only / Skip). Reglerne står i `settings` (`gh_sync_rules`), så de følger med en
+eksport. Forks springes over i Auto.
+
+**Noten har tre afsnit, og grænsen er `## Details`.**
+
+```
+## Summary        ← brugerens/AI'ens. Synken rører det kun, hvis AI'en skrev det sidst.
+## Details        ← synkens: repo, sti, sprog, commit, beskrivelse, parametre, funktioner
+## Code           ← den frosne GitHub-adresse (§20) — vises af den indlejring, der findes
+```
+
+Alt fra den første linje `## Details` og ned er synkens og skrives om, når filen ændrer sig.
+Alt over den er brugerens. Er linjen væk, bliver hele teksten stående, og synkens del
+sættes ind under den.
+
+- **Fakta i teksten, ikke kun koden.** Indlejringen er en adresse; søgeindekset ser kun
+  adressen. Derfor trækkes `.SYNOPSIS`/`.DESCRIPTION` (PowerShell), modul-docstring
+  (Python), den indledende kommentarblok (alt andet), parametre og funktionsnavne ud og
+  skrives som tekst. Det er dét, der gør »scriptet der opdaterede agent-cfg« findbart.
+- **Adressen flytter kun, når filens BLOB ændrer sig** — ikke ved hver commit i repoet.
+  Den gamle adresse viser præcis samme indhold. Ellers ville hver note få en ny version
+  ved hvert push til noget helt andet. §20's frysning gælder stadig for adressen;
+  forskellen er, at synken er den, der trykker »opdatér«.
+- **Ingen dato i synkens del**, kun commit og blob — ellers er teksten ny ved hver kørsel.
+
+**Tilstanden** står i `gh_sync` (m22): én række pr. note (`path = ''` er repo-siden) med
+blob-sha, repoets `pushed_at`, og hvad resuméet sidst blev skrevet til. Tabellen er cache,
+ikke sandhed, og eksporteres ikke. Efter en gendannelse findes noterne igen på `ext_id`
+(`gh:` + sha1 af `ejer/repo/sti` — en sti kan være længere end kolonnens 64 tegn).
+
+**Kaldene.** Én liste over repoer (`/user/repos`, 100 pr. side). Et repo, hvis
+`pushed_at` er uændret, koster **intet** mere. Et ændret repo koster commit + træ (2), og
+kun ændrede filer hentes (`contents` via `github.hent`, der samtidig fylder
+`github_cache`). En typisk kørsel er 1–5 kald. `rate_limited` og `bad_token` stopper
+kørslen; et tomt repo (409) eller et forsvundet repo springes over.
+
+**Planen.** `Off / Every day / Every 7 days`. Et timejob tjekker, om sidste *vellykkede*
+kørsel er gammel nok, og venter 6 timer efter en fejl (RUNE-ERFARINGER, Bogreolen v31 —
+aldrig `setInterval(24 t)`, der starter forfra ved hver genstart). Jobbet husker, hvilken
+bruger det kører for. »Sync now« starter det samme job i baggrunden; status-endepunktet
+siger `running`, så fladen kan vente på det.
+
+**Resuméerne.** Brugerens egen AI-nøgle (§62, »Ask«) — ét kald uden værktøjer pr. ny
+eller ændret fil, højst 60 pr. kørsel. Sproget vælges (dansk som udgangspunkt). Har
+brugeren rettet resuméet (hash'en af teksten er ikke den, AI'en skrev), skrives det
+aldrig over; noten får i stedet linjen »The code changed after this summary was written«
+i `Details`. Koden sendes til AI-udbyderen — det står ved fluebenet.
+
+**Forsvundne filer** arkiveres (ikke slettes); kommer filen igen, tages noten ud af
+arkivet. En note, brugeren har lagt i papirkurven, laves ikke igen, **så længe den ligger
+der** — rækken peger stadig på den. Tømmes papirkurven (30 dage), er der intet at pege på, og
+siden kommer igen ved næste ændring i filen. Vil man af med et repo for altid, er det
+reglen **Skip**. (Målt: at fjerne papirkurv-vagten i `sikrNote` gør ingen test rød, fordi
+rækken alene holder noten væk — vagten er det andet lag, ikke det, der bærer.)
+
+**Kan ikke udgives.** Synkens noter peger på private repoer, og `github_cache` har nu
+deres kode, også uden at nogen har åbnet noten. `opretUdgivelse` afviser derfor
+GitHub-notesbogen og enhver note med en `gh_sync`-række (409 `private_code`). Wikien læser
+stadig kun cachen (§20).

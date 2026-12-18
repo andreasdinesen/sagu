@@ -814,7 +814,8 @@ async function sideSettings() {
     exist«, which is why a missing token looks like a missing file. With a token: 5.000 an
     hour, and your private repositories. A token with <em>read-only</em> access to contents
     is enough; it is tested before it is saved, and it never leaves this server again.</p>
-  </div>`;
+  </div>
+  ${g.connected ? '<div id="ghSynkHost"></div>' : ''}`;
   } catch { /* vist som tom */ }
 
   return fanebarHtml() + `
@@ -1146,6 +1147,8 @@ function bindSettings() {
       } catch (ex) { toast(ex.message); ghGem.disabled = false; }
     });
   }
+
+  if (document.getElementById('ghSynkHost')) tegnGhSynk();
 
   const ghFjern = document.getElementById('ghFjern');
   if (ghFjern) {

@@ -901,6 +901,35 @@ const MIGRATIONS = [
      */
     d.exec('ALTER TABLE shares ADD COLUMN show_tags INTEGER NOT NULL DEFAULT 0;');
   },
+
+  function m22(d) {
+    /*
+     * GitHub-overblikket (DESIGN.md §76). Én raekke pr. note, synken ejer:
+     * path = '' er repoets egen side. Tabellen er CACHE, ikke sandhed - den
+     * eksporteres ikke, og efter en gendannelse findes noterne igen paa ext_id.
+     *
+     * summary_by: none | ai | user. summary_of er den blob, resuméet blev
+     * skrevet til; summary_hash er teksten, som synken sidst saa den - afviger
+     * den, har brugeren rettet, og saa er resuméet brugerens.
+     */
+    d.exec(`
+      CREATE TABLE gh_sync (
+        note_id      TEXT PRIMARY KEY REFERENCES notes(id) ON DELETE CASCADE,
+        user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        repo         TEXT NOT NULL,
+        path         TEXT NOT NULL DEFAULT '',
+        blob_sha     TEXT NOT NULL DEFAULT '',
+        ref          TEXT NOT NULL DEFAULT '',
+        pushed_at    TEXT NOT NULL DEFAULT '',
+        meta         TEXT NOT NULL DEFAULT '{}',
+        summary_of   TEXT NOT NULL DEFAULT '',
+        summary_hash TEXT NOT NULL DEFAULT '',
+        summary_by   TEXT NOT NULL DEFAULT 'none',
+        synced_at    INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX gh_sync_sti ON gh_sync(user_id, repo, path);
+    `);
+  },
 ];
 
 /*
@@ -5242,6 +5271,38 @@ const ROUTES = {
     sendJson(res, 200, { connected: true, login: navn });
   },
 
+  /*
+   * GitHub-overblikket (DESIGN.md §76). `requireUser`: det er en indstilling
+   * og et job paa brugerens token - ikke noget, en noegle skal kunne starte.
+   */
+  'GET /api/v1/github/sync': (req, res) => {
+    const user = requireUser(req, res);
+    if (!user) return;
+    sendJson(res, 200, ghSynk.status(user.id));
+  },
+
+  'POST /api/v1/github/sync/settings': async (req, res) => {
+    const user = requireUser(req, res);
+    if (!user) return;
+    const body = await readJsonBody(req);
+    const r = ghSynk.gemIndstillinger(user.id, body || {});
+    if (r.fejl) { apiFejl(res, 400, r.fejl[0], r.fejl[1]); return; }
+    sendJson(res, 200, ghSynk.status(user.id));
+  },
+
+  'POST /api/v1/github/sync/run': async (req, res) => {
+    const user = requireUser(req, res);
+    if (!user) return;
+    await readJsonBody(req); // JSON kraeves: CSRF-barrieren (RUNE-ERFARINGER §3)
+    if (!getSetting(user.id, 'github_token', '')) {
+      apiFejl(res, 400, 'not_connected', 'Connect GitHub with a token first.');
+      return;
+    }
+    const r = ghSynk.start(user.id);
+    if (r.fejl) { apiFejl(res, 409, r.fejl[0], r.fejl[1]); return; }
+    sendJson(res, 202, ghSynk.status(user.id));
+  },
+
   /* --- deling mellem konti (F11) --------------------------------------- */
 
   /*
@@ -7415,6 +7476,13 @@ function opretUdgivelse(userId, o) {
       return { fejl: [409, 'already_published', 'That notebook is already published. Change the existing one.'] };
     }
   }
+  /*
+   * GitHub-overblikkets noter peger paa private repoer, og github_cache har
+   * deres kode - ogsaa uden at nogen har aabnet noten. De kan ikke udgives (§76).
+   */
+  if (ghSynk.erSynkens(userId, { noteId, notebookId: bogId })) {
+    return { fejl: [409, 'private_code', 'Notes from the GitHub overview cannot be published — they show code from your repositories, also private ones.'] };
+  }
   const mode = o.mode === 'single' ? 'single' : 'tree';
   const slug = o.slug === undefined || o.slug === null || o.slug === ''
     ? null : renSlug(o.slug);
@@ -8381,6 +8449,12 @@ const ai = require('./assistent.js').opret({
   log,
 });
 
+/* GitHub-overblikket (DESIGN.md §76) - én note pr. repo/script + AI-resumé. */
+const ghSynk = require('./github_synk.js').opret({
+  db, github, ai, getSetting, setSetting, opretNote, gemNote, opretNotesbog,
+  nu: now, log, logError,
+});
+
 /* ------------------------------------------------------------- oauth */
 
 /* Motoren staar i app/oauth.js og kender hverken database eller http.
@@ -9035,6 +9109,17 @@ setInterval(sweep, 6 * 3600 * 1000).unref();
  */
 setInterval(() => { qlkSynkAlle(); },
   Math.max(200, Number(process.env.SAGU_QLK_SYNK_MS) || 3600 * 1000)).unref();
+/*
+ * GitHub-overblikket (§76): ALDRIG setInterval(24 t) - det starter forfra ved
+ * hver genstart. Tjek hver time, om sidste VELLYKKEDE koersel er gammel nok.
+ * Foerste tjek et par minutter efter start, saa en genstart ikke venter en time.
+ */
+{
+  const ghTik = () => { ghSynk.tik().catch((err) => logError(`github-synk tik: ${err && err.message}`)); };
+  const ms = Math.max(200, Number(process.env.SAGU_GH_SYNK_MS) || 3600 * 1000);
+  setTimeout(ghTik, Math.min(ms, 120 * 1000)).unref();
+  setInterval(ghTik, ms).unref();
+}
 
 server.listen(BIND_PORT, () => {
   // Den port, der FAKTISK blev bundet - ikke variablen. At skrive sit eget
