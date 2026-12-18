@@ -311,6 +311,12 @@ function ghPollSenere() {
     let s;
     try { s = await api('GET', '/api/v1/github/sync'); } catch { ghPollSenere(); return; }
     if (s.running) { linje.innerHTML = ghStatusTekst(s); ghPollSenere(); return; }
+    /*
+     * Faerdig: sidebaren skal SE det, synken lavede. Foerste koersel opretter
+     * notesbogen »GitHub«, og sidebaren hentede kun boegerne ved indlaesningen -
+     * bogen dukkede foerst op efter ⌘R (Andreas, 2026-12-18).
+     */
+    try { await hentTrae(); tegnTrae(); opdaterNav(); } catch { /* sidebaren er ikke vigtigere end kortet */ }
     tegnGhSynk();
   }, 3000);
 }

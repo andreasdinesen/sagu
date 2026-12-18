@@ -203,6 +203,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **134** | **Sidebaren opdaterer sig selv efter en GitHub-synk.** Første kørsel laver notesbogen »GitHub«, men den dukkede først op i sidebaren efter en genindlæsning. Nu henter sidebaren træet igen, når synken er færdig. |
 | **133** | **Notesbøgerne står alfabetisk i sidebaren.** Quicknotes øverst, så de stjernede, så resten — alfabetisk inden for hver gruppe, på dansk: store og små bogstaver ens, `2` før `10`, Æ, Ø, Å sidst (og »Aa« som »Å«). Samme rækkefølge i flyt-ruden, søgefeltet og MCP'en. |
 | **132** | **Repo-listen i »GitHub overview« lukker ikke længere under en kørsel.** Kortet blev tegnet forfra hvert 3. sekund, mens synken kørte, så listen klappede sammen, mens man rullede i den. Nu opdateres kun statuslinjen, og listen husker, at den er åben. |
 | **131** | **GitHub-overblik.** Notesbogen »GitHub« får én side pr. repo og — i en script-samling — én pr. script med det, scriptet siger om sig selv, parametre, funktioner og den frosne kode. Kører når du trykker, hver dag eller hver 7. dag (Settings → Connections), og spørger kun GitHub om det, der er ændret. Din egen AI kan skrive et resumé af hvert nyt eller ændret script; et resumé, du selv har rettet, skrives aldrig over. Siderne kan ikke udgives. |

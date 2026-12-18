@@ -2919,6 +2919,12 @@ function ghPollSenere() {
     let s;
     try { s = await api('GET', '/api/v1/github/sync'); } catch { ghPollSenere(); return; }
     if (s.running) { linje.innerHTML = ghStatusTekst(s); ghPollSenere(); return; }
+    /*
+     * Faerdig: sidebaren skal SE det, synken lavede. Foerste koersel opretter
+     * notesbogen »GitHub«, og sidebaren hentede kun boegerne ved indlaesningen -
+     * bogen dukkede foerst op efter ⌘R (Andreas, 2026-12-18).
+     */
+    try { await hentTrae(); tegnTrae(); opdaterNav(); } catch { /* sidebaren er ikke vigtigere end kortet */ }
     tegnGhSynk();
   }, 3000);
 }
@@ -8122,7 +8128,7 @@ function dokNyTabel() {
    NB: interfacet er ENGELSK - som doda, og ogsaa den ramme, kollegaerne ser
    i wikien. Koden, kommentarerne og dokumenterne er dansk. */
 
-const APP_VERSION = 133;
+const APP_VERSION = 134;
 
 /* Mobilgraensen bor to steder: her og i style.css. Holdes de ikke i trit,
    folder menuknappen sidebaren sammen paa en iPad, hvor CSS'en tror, den er
