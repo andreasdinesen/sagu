@@ -203,6 +203,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **132** | **Repo-listen i »GitHub overview« lukker ikke længere under en kørsel.** Kortet blev tegnet forfra hvert 3. sekund, mens synken kørte, så listen klappede sammen, mens man rullede i den. Nu opdateres kun statuslinjen, og listen husker, at den er åben. |
 | **131** | **GitHub-overblik.** Notesbogen »GitHub« får én side pr. repo og — i en script-samling — én pr. script med det, scriptet siger om sig selv, parametre, funktioner og den frosne kode. Kører når du trykker, hver dag eller hver 7. dag (Settings → Connections), og spørger kun GitHub om det, der er ændret. Din egen AI kan skrive et resumé af hvert nyt eller ændret script; et resumé, du selv har rettet, skrives aldrig over. Siderne kan ikke udgives. |
 | **130** | **`EMC /TrioWiki` søger i hele notesbogen.** `/notesbog` i en søgning blev læst som et almindeligt ord, så kun noter, der selv nævnte bogen, blev fundet. Nu afgrænser den præcis som »In TrioWiki«-knappen — også `/"to ord"`. Findes bogen ikke, er det stadig et søgeord. |
 | **129** | **Cache-stemplerne følger med.** v128 blev udgivet uden de nye stempler i `index.html` og `sw.js`, så browsere kunne blive hængende i v127. Samme funktion som v128. |

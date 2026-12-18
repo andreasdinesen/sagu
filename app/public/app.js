@@ -2869,6 +2869,10 @@ async function frysGhAdresser() {
  * bor paa serveren og overlever, at siden lukkes (RUNE-ERFARINGER §6c).
  */
 let ghSynkPoll = null;
+/* Om listen over repoer er foldet ud. Kortet tegnes forfra, naar en koersel
+   slutter, og et <details> starter lukket - uden den her lukkede listen sig
+   under fingrene paa én, mens man rullede i den (Andreas, 2026-12-18). */
+let ghReposAaben = false;
 
 const GH_MODE_TEKST = {
   auto: 'Auto', scripts: 'One note per script', repo: 'Repository only', skip: 'Skip',
@@ -2896,6 +2900,29 @@ function ghResultatTekst(r) {
   return t;
 }
 
+function ghStatusTekst(s) {
+  return (s.running && s.progress
+    ? `Syncing — ${s.progress.step === 'notes' ? 'writing pages' : 'reading repositories'} ${s.progress.done} of ${s.progress.total}…`
+    : esc(ghResultatTekst(s.result))) + (!s.running && s.next ? ` Next run: ${esc(ghTid(s.next))}.` : '');
+}
+
+/*
+ * Mens et job koerer, roeres KUN statuslinjen. At tegne hele kortet hvert 3.
+ * sekund lukkede repo-listen og kunne smide et valg i en regel-menu vaek midt
+ * i et klik. Kortet tegnes forfra én gang, naar jobbet er faerdigt.
+ */
+function ghPollSenere() {
+  clearTimeout(ghSynkPoll);
+  ghSynkPoll = setTimeout(async () => {
+    const linje = document.getElementById('ghSynkStatus');
+    if (!linje) return;
+    let s;
+    try { s = await api('GET', '/api/v1/github/sync'); } catch { ghPollSenere(); return; }
+    if (s.running) { linje.innerHTML = ghStatusTekst(s); ghPollSenere(); return; }
+    tegnGhSynk();
+  }, 3000);
+}
+
 async function tegnGhSynk() {
   const host = document.getElementById('ghSynkHost');
   if (!host) return;
@@ -2905,7 +2932,7 @@ async function tegnGhSynk() {
   const valg = (v, t) => `<option value="${v}"${s.every === v ? ' selected' : ''}>${t}</option>`;
   const sprog = ['Danish', 'English'].includes(s.language) ? ['Danish', 'English'] : [s.language, 'Danish', 'English'];
   const reposHtml = (s.repos || []).length ? `
-    <details class="gh-repos" style="margin-top:12px">
+    <details class="gh-repos" style="margin-top:12px"${ghReposAaben ? ' open' : ''}>
       <summary>Repositories (${s.repos.length})</summary>
       <div class="tablewrap" style="margin-top:8px"><table class="data">
         <thead><tr><th>Repository</th><th>Found</th><th>Rule</th></tr></thead>
@@ -2939,15 +2966,15 @@ async function tegnGhSynk() {
       <button class="btn primary" id="ghSynkKoer"${s.running ? ' disabled' : ''}>${s.running ? 'Syncing…' : 'Sync now'}</button>
       ${s.notebookId ? `<a class="btn" href="#notebook-${esc(s.notebookId)}">Open the notebook</a>` : ''}
     </div>
-    <p class="meta saetning" id="ghSynkStatus">${s.running && s.progress
-      ? `Syncing — ${s.progress.step === 'notes' ? 'writing pages' : 'reading repositories'} ${s.progress.done} of ${s.progress.total}…`
-      : esc(ghResultatTekst(s.result))}${!s.running && s.next ? ` Next run: ${esc(ghTid(s.next))}.` : ''}</p>
+    <p class="meta saetning" id="ghSynkStatus">${ghStatusTekst(s)}</p>
     ${reposHtml}
   </div>`;
 
   const gem = async (felter) => {
     try { await api('POST', '/api/v1/github/sync/settings', felter); toast('Saved.'); } catch (ex) { toast(ex.message); }
   };
+  const liste = host.querySelector('.gh-repos');
+  if (liste) liste.addEventListener('toggle', () => { ghReposAaben = liste.open; });
   document.getElementById('ghSynkHvor').addEventListener('change', (e) => gem({ every: e.target.value }));
   document.getElementById('ghSynkAi').addEventListener('change', (e) => gem({ summaries: e.target.checked }));
   document.getElementById('ghSynkSprog').addEventListener('change', (e) => gem({ language: e.target.value }));
@@ -2963,11 +2990,7 @@ async function tegnGhSynk() {
   });
 
   clearTimeout(ghSynkPoll);
-  if (s.running) {
-    ghSynkPoll = setTimeout(() => {
-      if (document.getElementById('ghSynkHost')) tegnGhSynk();
-    }, 3000);
-  }
+  if (s.running) ghPollSenere();
 }
 
 /* ---- p12_polering.js ---- */
@@ -8099,7 +8122,7 @@ function dokNyTabel() {
    NB: interfacet er ENGELSK - som doda, og ogsaa den ramme, kollegaerne ser
    i wikien. Koden, kommentarerne og dokumenterne er dansk. */
 
-const APP_VERSION = 131;
+const APP_VERSION = 132;
 
 /* Mobilgraensen bor to steder: her og i style.css. Holdes de ikke i trit,
    folder menuknappen sidebaren sammen paa en iPad, hvor CSS'en tror, den er
