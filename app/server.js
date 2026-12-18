@@ -3026,8 +3026,17 @@ function hentNotesboeger(userId) {
       FROM notebooks b WHERE b.user_id = ? AND b.deleted_at IS NULL
      ORDER BY (lower(trim(b.name)) <> 'quicknotes'), (b.starred_at IS NULL), b.seq, b.name`).all(userId)
     .map((b) => Object.assign({}, b,
-      { published: !!b.udgivet, starred: !!b.starred_at, udgivet: undefined }));
+      { published: !!b.udgivet, starred: !!b.starred_at, udgivet: undefined }))
+    /*
+     * Og inden for hver gruppe ALFABETISK (Andreas, 2026-12-18, DESIGN.md §77).
+     * I JS, ikke i SQL: SQLites lower() kender kun ASCII, og bytes saetter Å foer
+     * Æ. Sorteringen er stabil, saa grupperne fra ORDER BY bliver staaende.
+     */
+    .sort((x, y) => bogGruppe(x) - bogGruppe(y) || BOG_ORDEN.compare(String(x.name).trim(), String(y.name).trim()));
 }
+
+const BOG_ORDEN = new Intl.Collator('da', { sensitivity: 'base', numeric: true });
+const bogGruppe = (b) => (String(b.name).trim().toLowerCase() === 'quicknotes' ? 0 : b.starred ? 1 : 2);
 
 function opretNotesbog(userId, navn, ikon) {
   const t = now();

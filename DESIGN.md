@@ -4892,3 +4892,20 @@ rækken alene holder noten væk — vagten er det andet lag, ikke det, der bære
 deres kode, også uden at nogen har åbnet noten. `opretUdgivelse` afviser derfor
 GitHub-notesbogen og enhver note med en `gh_sync`-række (409 `private_code`). Wikien læser
 stadig kun cachen (§20).
+
+## 77 · Notesbøgerne står alfabetisk (2026-12-18)
+
+»Kan du også lave det sådan at listen af notebooks ude i venstre side bliver sorteret
+alfabetisk. Dem som er stjerne markeret skal stadigvæk ligge i toppen samt quicknotes«
+(Andreas, 2026-12-18).
+
+- Tre grupper som før: **Quicknotes** øverst, så de **stjernede**, så resten. Inden for
+  hver gruppe står bøgerne nu **alfabetisk** — ikke i `seq`-rækkefølgen (oprettelsen).
+  Der har aldrig været en måde at flytte en notesbog i fladen, så `seq` var i praksis
+  »hvornår den blev lavet«, og den rækkefølge kan ingen huske.
+- **Dansk sortering:** `Intl.Collator('da', { sensitivity: 'base', numeric: true })` i
+  `hentNotesboeger` — store og små bogstaver er ens, `2 ting` står før `10 ting`, og
+  Æ, Ø, Å kommer til sidst i den rækkefølge — og **»Aa« er »Å«** (Aarhus står efter Zebra),
+  som i en dansk ordbog. SQLite kan ikke: `lower()` kender kun ASCII,
+  og bytes sorterer Å før Æ.
+- Stadig ét sted: træet, flyt-ruden, søgefeltet og MCP'en ser den samme liste.

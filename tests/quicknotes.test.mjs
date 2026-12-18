@@ -30,4 +30,11 @@ test('Quicknotes staar oeverst - foer de stjernede og uanset hvornaar den blev l
   const navne = r.data.notebooks.map((b) => b.name);
   assert.deepEqual(navne.slice(0, 3), ['quicknotes', 'Aaa', 'Bbb'],
     'Quicknotes foerst, saa den stjernede, saa resten');
+  // Ogsaa naar den stjernede ville komme SIDST alfabetisk.
+  const zzz = await lav('Zzz');
+  await a.kald('PATCH', `/api/v1/notebooks/${aaa.id}`, { starred: false });
+  await a.kald('PATCH', `/api/v1/notebooks/${zzz.id}`, { starred: true });
+  const igen = (await a.kald('GET', '/api/v1/tree')).data.notebooks.map((b) => b.name);
+  // Dansk: »Aa« ER »Å« og staar sidst (som Aarhus) - derfor Bbb foer Aaa.
+  assert.deepEqual(igen.slice(0, 4), ['quicknotes', 'Zzz', 'Bbb', 'Aaa']);
 });

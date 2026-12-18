@@ -222,33 +222,37 @@ test('en slettet note falder ud af begge lister', async () => {
 
 /* ============================ stjernede notesbøger ==================== */
 
-test('en stjernet notesbog lægger sig øverst — i sin egen rækkefølge', async () => {
-  const navne = ['Bog A', 'Bog B', 'Bog C', 'Bog D'];
-  const boeger = [];
+test('notesbøgerne står alfabetisk på dansk — de stjernede øverst, også alfabetisk', async () => {
+  // Lavet i en raekkefoelge, der IKKE er alfabetisk: oprettelsen maa ikke vinde.
+  const navne = ['Øl', 'bog b', 'Æble', 'Bog A', 'Åen', 'Zebra', '10 ting', '2 ting'];
+  const boeger = {};
   for (const navn of navne) {
-    boeger.push((await a.kald('POST', '/api/v1/notebooks', { name: navn })).data.notebook);
+    boeger[navn] = (await a.kald('POST', '/api/v1/notebooks', { name: navn })).data.notebook;
   }
   const mine = async () => (await a.kald('GET', '/api/v1/tree')).data.notebooks
     .filter((x) => navne.includes(x.name));
 
-  assert.deepEqual((await mine()).map((x) => x.name), navne);
+  assert.deepEqual((await mine()).map((x) => x.name),
+    ['2 ting', '10 ting', 'Bog A', 'bog b', 'Zebra', 'Æble', 'Øl', 'Åen'],
+    'tal som tal, store og smaa ens, og Æ, Ø, Å sidst i den raekkefoelge');
 
-  // D stjernes foer B - men B stod foerst, og det skal den blive ved med.
-  assert.equal((await a.kald('PATCH', `/api/v1/notebooks/${boeger[3].id}`, { starred: true })).status, 200);
-  assert.equal((await a.kald('PATCH', `/api/v1/notebooks/${boeger[1].id}`, { starred: true })).status, 200);
+  // Zebra stjernes foer Bog A - de stjernede staar ogsaa alfabetisk.
+  assert.equal((await a.kald('PATCH', `/api/v1/notebooks/${boeger.Zebra.id}`, { starred: true })).status, 200);
+  assert.equal((await a.kald('PATCH', `/api/v1/notebooks/${boeger['Bog A'].id}`, { starred: true })).status, 200);
   const efter = await mine();
-  assert.deepEqual(efter.map((x) => x.name), ['Bog B', 'Bog D', 'Bog A', 'Bog C'],
-    'de stjernede foerst, og inden for hver gruppe den raekkefoelge, brugeren havde');
-  assert.deepEqual(efter.map((x) => x.starred), [true, true, false, false]);
+  assert.deepEqual(efter.map((x) => x.name),
+    ['Bog A', 'Zebra', '2 ting', '10 ting', 'bog b', 'Æble', 'Øl', 'Åen']);
+  assert.deepEqual(efter.map((x) => x.starred), [true, true, false, false, false, false, false, false]);
 
   // Samme liste fra notesbogs-endepunktet: sorteringen bor paa serveren, ét sted.
   const fraListe = (await a.kald('GET', '/api/v1/notebooks')).data.notebooks
     .filter((x) => navne.includes(x.name)).map((x) => x.name);
   assert.deepEqual(fraListe, efter.map((x) => x.name));
 
-  // Stjernen af igen: tilbage paa sin plads.
-  await a.kald('PATCH', `/api/v1/notebooks/${boeger[3].id}`, { starred: false });
-  assert.deepEqual((await mine()).map((x) => x.name), ['Bog B', 'Bog A', 'Bog C', 'Bog D']);
+  // Stjernen af igen: tilbage paa sin alfabetiske plads.
+  await a.kald('PATCH', `/api/v1/notebooks/${boeger.Zebra.id}`, { starred: false });
+  assert.deepEqual((await mine()).map((x) => x.name),
+    ['Bog A', '2 ting', '10 ting', 'bog b', 'Zebra', 'Æble', 'Øl', 'Åen']);
 });
 
 test('en anden konto kan ikke stjerne min notesbog', async () => {
