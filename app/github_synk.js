@@ -46,7 +46,9 @@ const APP_MARKOERER = new Set([
 ]);
 
 const MAKS_SCRIPTS = 60;        // flere end det = en app, ikke en samling
-const MAKS_RESUMEER = 60;       // pr. koersel - resten tages naeste gang
+const MAKS_RESUMEER = 60;
+const MAKS_AI_TEGN = 40000;      // af koden til ét resumé (~1.000-1.500 linjer)
+const GAMMELT_LOFT = 400;        // linjer, AI'en saa foer v135       // pr. koersel - resten tages naeste gang
 const MAKS_SIDER = 10;          // 1.000 repoer er nok for én person
 const PLADSHOLDER = '_No summary yet._';
 const MODES = ['auto', 'scripts', 'repo', 'skip'];
@@ -439,7 +441,9 @@ function opret(srv) {
   /** Én fils indhold gennem cachen (frosset = gratis anden gang). */
   async function filTekst(uid, repo, ref, sti, tael) {
     const [ejer, navn] = repo.split('/');
-    const r = await srv.github.hent(uid, { slags: 'fil', ejer, repo: navn, ref, frossen: true, sti, fra: null, til: null });
+    // HELE filen (v135) - ikke de 400 linjer, en note viser. Ellers saa resumé
+    // og »Functions« kun toppen af et langt script.
+    const r = await srv.github.hent(uid, { slags: 'fil', ejer, repo: navn, ref, frossen: true, sti, fra: null, til: null }, { hel: true });
     if (r.fra === 'github') tael.kald += 1;
     if (r.fejl) return { fejl: r.fejl };
     return { data: r.data };
@@ -611,6 +615,19 @@ function opret(srv) {
     j.done = 0;
     let resumeerTilbage = MAKS_RESUMEER;
 
+    /*
+     * Engangs-omskrivningen (v135). Foer v135 saa AI'en kun de foerste 400
+     * linjer af et script. De AI-resuméer, der fandtes ved opgraderingen,
+     * skrives om én gang, HVIS scriptet er laengere end det. Listen gemmes,
+     * saa det kan spredes over flere koersler (60 ad gangen), og den er
+     * tom - ikke vaek - naar det er gjort, saa nye resuméer aldrig kommer med.
+     */
+    let igen = json(uid, 'gh_sync_full_redo', null);
+    if (!Array.isArray(igen)) {
+      igen = db.prepare("SELECT note_id FROM gh_sync WHERE user_id = ? AND path != '' AND summary_by = 'ai'").all(uid).map((g) => g.note_id);
+    }
+    const igenSaet = new Set(igen);
+
     for (const x of raekker) {
       j.done += 1;
       const note = db.prepare('SELECT id, body_md, archived_at, deleted_at FROM notes WHERE id = ?').get(x.note_id);
@@ -655,6 +672,12 @@ function opret(srv) {
         ejer = 'none';
       }
 
+      // Skrevet ud fra kun 400 linjer? Saa én gang til, nu med det hele.
+      if (igenSaet.has(x.note_id)) {
+        if (ejer !== 'ai' || linjer <= GAMMELT_LOFT) igenSaet.delete(x.note_id);
+        else if (aiKlar && skrevetTil === x.blob_sha) skrevetTil = '';
+      }
+
       // Et nyt resumé fra AI'en?
       if (aiKlar && ejer !== 'user' && skrevetTil !== x.blob_sha && (x.path ? kode : true)) {
         if (resumeerTilbage <= 0) {
@@ -663,8 +686,8 @@ function opret(srv) {
           resumeerTilbage -= 1;
           const input = x.path
             ? [`Repository: ${x.repo}${repoMeta.beskrivelse ? ` — ${repoMeta.beskrivelse}` : ''}`,
-              `File: ${x.path} (${sprogNavn(x.path)}, ${linjer} lines${linjer > 400 ? ', first 400 shown' : ''})`,
-              '', String(kode).slice(0, 40000)].join('\n')
+              `File: ${x.path} (${sprogNavn(x.path)}, ${linjer} lines${kode.length > MAKS_AI_TEGN ? `, the first ${String(kode).slice(0, MAKS_AI_TEGN).split('\n').length} shown` : ''})`,
+              '', String(kode).slice(0, MAKS_AI_TEGN)].join('\n')
             : [`Repository: ${x.repo} (${repoMeta.privat ? 'private' : 'public'}, ${repoMeta.sprog || 'unknown language'})`,
               repoMeta.beskrivelse ? `Description: ${repoMeta.beskrivelse}` : '',
               `Files: ${repoMeta.filer}, scripts: ${repoMeta.scripts}`,
@@ -679,6 +702,7 @@ function opret(srv) {
             hash = RESUME_HASH(svar.tekst);
             skrevetTil = x.blob_sha;
             tael.resumeer += 1;
+            igenSaet.delete(x.note_id);
           }
         }
       }
@@ -696,6 +720,7 @@ function opret(srv) {
       db.prepare('UPDATE gh_sync SET summary_by = ?, summary_of = ?, summary_hash = ? WHERE note_id = ?')
         .run(ejer, skrevetTil || '', hash, x.note_id);
     }
+    gemJson(uid, 'gh_sync_full_redo', [...igenSaet]);
     // Nyoprettede noter tælles ikke ogsaa som »rettet«.
     tael.opdateret = Math.max(0, tael.opdateret - tael.oprettet);
     return null;

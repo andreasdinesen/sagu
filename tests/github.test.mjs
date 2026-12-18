@@ -154,6 +154,10 @@ function falskGithub() {
       res.end('{"message":"Not Found"}');
       return;
     }
+    if (/^\/repos\/o\/r\/contents\/lang\.py/.test(req.url)) {
+      fil(Array.from({ length: 1000 }, (_, i) => `x${i + 1} = ${i + 1}`).join('\n') + '\n', 'lang.py');
+      return;
+    }
     if (/^\/repos\/o\/r\/contents\//.test(req.url)) {
       fil('linje et\nlinje to\nlinje tre\nlinje fire\n', 'a.js');
       return;
@@ -219,6 +223,26 @@ test('en fil hentes med linjenumre og kun det valgte udsnit', async () => {
   assert.equal(e.linjer, 2);
   assert.equal(e.ialt, 4);
   assert.equal(e.sprog, 'javascript');
+});
+
+test('en lang fil viser 400 linjer i noten — »Show all« får hele filen fra cachen (v135)', async () => {
+  const url = `https://github.com/o/r/blob/${'e'.repeat(40)}/lang.py`;
+  const r = await hent(url);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  const e = r.data.embed;
+  assert.equal(e.tekst.split('\n').length, 400, 'en note viser stadig et uddrag');
+  assert.equal(e.linjer, 400);
+  assert.equal(e.afkortet, true);
+  assert.equal(e.valgt, 1000, 'knappen skal kunne sige, hvor mange der er');
+  assert.equal(e.ialt, 1000);
+
+  const foer = kald.length;
+  const alle = await a.kald('GET', `/api/v1/github?url=${encodeURIComponent(url)}&all=1`);
+  assert.equal(alle.status, 200);
+  assert.equal(alle.data.embed.tekst.split('\n').length, 1000);
+  assert.equal(alle.data.embed.tekst.split('\n')[999], 'x1000 = 1000');
+  assert.equal(alle.data.embed.afkortet, false);
+  assert.equal(kald.length, foer, '»Show all« maa ikke koste et kald — cachen har hele filen');
 });
 
 test('en FROSSEN fil spørges der ikke om igen', async () => {

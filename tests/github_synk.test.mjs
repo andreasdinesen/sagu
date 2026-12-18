@@ -333,3 +333,40 @@ test('Skip-reglen: repoet spoerges ikke, og dets side arkiveres', async () => {
   const app = (await noter(`notebook=${bog}&parent=&archived=1`)).find((n) => n.title === 'app');
   assert.ok(app.archivedAt);
 });
+
+test('et langt script: resumé og »Functions« ser HELE filen, ikke kun 400 linjer (v135)', async () => {
+  const linjer = Array.from({ length: 700 }, (_, i) => `x${i} = ${i}`);
+  linjer[649] = 'def sidst():';
+  gh.scripts.pushed = 'p5';
+  gh.scripts.filer['tools/lang.py'] = { sha: 'lang1', tekst: `${linjer.join('\n')}\n` };
+  const foer = aiKald.length;
+  const s = await koerOgVent();
+  assert.equal(s.result.ok, true, JSON.stringify(s.result));
+  const nyeKald = aiKald.slice(foer).filter((k) => /tools\/lang\.py/.test(k.messages[0].content));
+  assert.equal(nyeKald.length, 1);
+  assert.match(nyeKald[0].messages[0].content, /def sidst\(\):/, 'linje 650 skal med til AI');
+  assert.match(nyeKald[0].messages[0].content, /File: tools\/lang\.py \(Python, 700 lines\)\n/, 'ingen »first 400 shown« laengere');
+  const lang = efterTitel(await noter(`parent=${repoNote.id}`), 'tools/lang.py');
+  const n = await note(lang.id);
+  assert.match(n.body, /\*\*Functions:\*\* `sidst\(\)`|\*\*Functions:\*\*[^\n]*sidst/);
+  assert.match(n.body, /tools\/lang\.py`[^\n]*700 lines/);
+});
+
+test('engangs-omskrivningen: AI-resuméer af scripts over 400 linjer skrives om én gang (v135)', async () => {
+  // Som foer v135: indstillingen findes ikke, og resuméet er AI'ens.
+  const { DatabaseSync } = await import('node:sqlite');
+  const d = new DatabaseSync(`${srv.dataDir}/sagu.db`);
+  d.prepare("DELETE FROM settings WHERE key = 'gh_sync_full_redo'").run();
+  d.close();
+
+  let foer = aiKald.length;
+  await koerOgVent();
+  const igen = aiKald.slice(foer).map((k) => k.messages[0].content);
+  assert.equal(igen.length, 1, `kun det lange script: ${igen.map((t) => t.split('\n')[1]).join(' | ')}`);
+  assert.match(igen[0], /tools\/lang\.py/);
+  assert.ok(!igen.some((t) => /Get-Host/.test(t)), 'brugerens eget resumé roeres aldrig');
+
+  foer = aiKald.length;
+  await koerOgVent();
+  assert.equal(aiKald.length - foer, 0, 'det sker kun én gang');
+});

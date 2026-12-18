@@ -5219,7 +5219,8 @@ const ROUTES = {
       apiFejl(res, 429, 'rate_limited', 'Too many GitHub lookups. Wait a moment.');
       return;
     }
-    const r = await github.hent(auth.user.id, info);
+    // ?all=1 = »Show all«: hele filen (op til 512 KB) i stedet for 400 linjer.
+    const r = await github.hent(auth.user.id, info, { hel: ctx.query.get('all') === '1' });
     if (r.fejl) { apiFejl(res, 400, r.fejl[0], r.fejl[1]); return; }
     sendJson(res, 200, { embed: r.data, source: r.fra, warning: r.advarsel || null });
   },
@@ -7627,7 +7628,8 @@ const wiki = wikiModul.opret({
     if (!gemt) return null;
     let e;
     try { e = JSON.parse(gemt.data); } catch { return null; }
-    return e.slags === 'fil' ? wikiGhFil(e, info) : wikiGhSag(e);
+    // Cachen har hele filen (v135) - wikien viser uddraget, som noten goer.
+    return e.slags === 'fil' ? wikiGhFil(github.uddrag(e), info) : wikiGhSag(e);
   },
 
   /*

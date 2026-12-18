@@ -203,6 +203,7 @@ Beslutningerne og deres begrundelser står i [`DESIGN.md`](DESIGN.md), kravene i
 
 | Version | |
 |---|---|
+| **135** | **GitHub-synken læser hele filen.** Resumé, parametre og funktioner bygger nu på hele scriptet (op til 512 KB; Claude får op til 40.000 tegn) — før kun de første 400 linjer. En GitHub-kodeblok i en note viser stadig 400 linjer, men har »Show all N lines«, der folder resten ud uden et nyt kald til GitHub. AI-resuméer af scripts over 400 linjer skrives om én gang; dine egne røres ikke. |
 | **134** | **Sidebaren opdaterer sig selv efter en GitHub-synk.** Første kørsel laver notesbogen »GitHub«, men den dukkede først op i sidebaren efter en genindlæsning. Nu henter sidebaren træet igen, når synken er færdig. |
 | **133** | **Notesbøgerne står alfabetisk i sidebaren.** Quicknotes øverst, så de stjernede, så resten — alfabetisk inden for hver gruppe, på dansk: store og små bogstaver ens, `2` før `10`, Æ, Ø, Å sidst (og »Aa« som »Å«). Samme rækkefølge i flyt-ruden, søgefeltet og MCP'en. |
 | **132** | **Repo-listen i »GitHub overview« lukker ikke længere under en kørsel.** Kortet blev tegnet forfra hvert 3. sekund, mens synken kørte, så listen klappede sammen, mens man rullede i den. Nu opdateres kun statuslinjen, og listen husker, at den er åben. |

@@ -69,6 +69,31 @@ const MAX_FIL = 512 * 1024;
 /** Og et uddrag paa mere end det her er ikke et uddrag. */
 const MAX_LINJER = 400;
 
+/**
+ * Cachens form for en fil. 2 = HELE filen gemt (v135); foer blev kun de
+ * foerste 400 linjer gemt, og saa saa GitHub-synkens resumé og fakta kun
+ * dem. En raekke uden `v: 2` er derfor ikke til at stole paa og hentes igen.
+ */
+const FIL_FORM = 2;
+
+/**
+ * Det, en NOTE og en WIKI-side viser: de foerste 400 linjer.
+ *
+ * Cachen har hele filen; »Show all« (`?all=1`) og GitHub-synken faar den.
+ * Et kort paa 3.000 linjer i en note er tungt at aabne og rulle forbi.
+ */
+function uddrag(data) {
+  if (!data || data.slags !== 'fil') return data;
+  const alle = String(data.tekst).split('\n');
+  if (alle.length <= MAX_LINJER) return Object.assign({}, data, { linjer: alle.length, afkortet: false });
+  return Object.assign({}, data, {
+    tekst: alle.slice(0, MAX_LINJER).join('\n'),
+    linjer: MAX_LINJER,
+    valgt: alle.length,
+    afkortet: true,
+  });
+}
+
 function opret(srv) {
   /** Tokenet for ÉN bruger. Tom streng = anonymt, og det er en gyldig tilstand. */
   const token = (userId) => String(srv.hentIndstilling(userId, 'github_token') || '');
@@ -163,10 +188,18 @@ function opret(srv) {
    *
    * @returns {{data}|{fejl:[kode,besked]}}
    */
-  async function hent(userId, info) {
+  async function hent(userId, info, valg) {
+    const r = await hentHel(userId, info);
+    return r.data && !(valg && valg.hel) ? Object.assign({}, r, { data: uddrag(r.data) }) : r;
+  }
+
+  async function hentHel(userId, info) {
     const noegle = ghShared.cacheNoegle(info);
     const frossen = info.slags === 'fil' && info.frossen;
-    const gemt = srv.hentCache(noegle);
+    let gemt = srv.hentCache(noegle);
+    // En fil i den gamle form (kun 400 linjer) er ikke til at stole paa - og
+    // dens etag heller ikke, for et 304 ville give det afkortede tilbage.
+    if (gemt && info.slags === 'fil' && (() => { try { return JSON.parse(gemt.data).v !== FIL_FORM; } catch { return true; } })()) gemt = null;
 
     // En frossen fil kan ikke aendre sig. Er den i cachen, er vi faerdige -
     // uden et kald, uden et udloeb, uden en betingelse.
@@ -227,9 +260,8 @@ function opret(srv) {
     const fra = info.fra ? Math.min(info.fra, alle.length) : 1;
     const til = info.til ? Math.min(info.til, alle.length) : alle.length;
     const valgt = alle.slice(fra - 1, til);
-    const afkortet = valgt.length > MAX_LINJER;
-
     return {
+      v: FIL_FORM,
       slags: 'fil',
       ejer: info.ejer,
       repo: info.repo,
@@ -239,10 +271,11 @@ function opret(srv) {
       foersteLinje: fra,
       // Linjenumrene skal STAA der: et uddrag uden dem kan ikke sammenlignes
       // med filen, og »linje 40« er tit hele pointen i en note om kode.
-      tekst: valgt.slice(0, MAX_LINJER).join('\n'),
-      linjer: Math.min(valgt.length, MAX_LINJER),
+      // HELE det valgte stykke - `uddrag()` klipper, naar en note skal vise det.
+      tekst: valgt.join('\n'),
+      linjer: valgt.length,
       ialt: alle.length,
-      afkortet,
+      afkortet: false,
       // Hele filen, ikke kun uddraget - saa »åbn på GitHub« altid virker.
       url: krop.html_url || ghShared.medRef(info, info.ref),
     };
@@ -277,7 +310,7 @@ function opret(srv) {
     };
   }
 
-  return { kald, sha, hent, FRISK_I, MAX_FIL, MAX_LINJER };
+  return { kald, sha, hent, uddrag, FRISK_I, MAX_FIL, MAX_LINJER };
 }
 
 module.exports = { opret };

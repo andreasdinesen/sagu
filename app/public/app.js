@@ -2725,7 +2725,8 @@ function ghFilHtml(e, url, advarsel) {
       <td class="gh-nr">${e.foersteLinje + i}</td><td class="gh-l">${esc(l) || '&nbsp;'}</td>
     </tr>`).join('')}</tbody></table></div>
     <div class="gh-fod meta">
-      ${e.linjer} of ${e.ialt} line${e.ialt === 1 ? '' : 's'}${e.afkortet ? ' — cut off here' : ''}
+      ${e.linjer} of ${e.ialt} line${e.ialt === 1 ? '' : 's'}${e.afkortet
+        ? ` — <button class="linkbtn" data-gh-alle>Show all ${e.valgt || e.ialt} lines</button>` : ''}
     </div>`;
 }
 
@@ -2763,6 +2764,23 @@ function bindGhKort(ramme) {
   ramme.addEventListener('click', (e) => {
     if (e.target.closest('button, a')) e.stopPropagation();
   });
+
+  /*
+   * »Show all« (v135): noten viser 400 linjer, saa den er let at aabne. Resten
+   * ligger allerede i serverens cache - det koster intet kald til GitHub.
+   * Foldes ud paa stedet og bliver ved at vaere det, til noten tegnes igen.
+   */
+  const alle = ramme.querySelector('[data-gh-alle]');
+  if (alle) {
+    alle.addEventListener('click', async () => {
+      alle.disabled = true;
+      try {
+        const d = await api('GET', `/api/v1/github?url=${encodeURIComponent(ramme.dataset.gh)}&all=1`);
+        ramme.innerHTML = ghKortHtml(d.embed, ramme.dataset.gh, d.warning);
+        bindGhKort(ramme);
+      } catch (ex) { alle.disabled = false; toast(ex.message); }
+    });
+  }
 
   const kopi = ramme.querySelector('[data-gh-kopi]');
   if (kopi) {
@@ -8128,7 +8146,7 @@ function dokNyTabel() {
    NB: interfacet er ENGELSK - som doda, og ogsaa den ramme, kollegaerne ser
    i wikien. Koden, kommentarerne og dokumenterne er dansk. */
 
-const APP_VERSION = 134;
+const APP_VERSION = 135;
 
 /* Mobilgraensen bor to steder: her og i style.css. Holdes de ikke i trit,
    folder menuknappen sidebaren sammen paa en iPad, hvor CSS'en tror, den er

@@ -4909,3 +4909,25 @@ alfabetisk. Dem som er stjerne markeret skal stadigvæk ligge i toppen samt quic
   som i en dansk ordbog. SQLite kan ikke: `lower()` kender kun ASCII,
   og bytes sorterer Å før Æ.
 - Stadig ét sted: træet, flyt-ruden, søgefeltet og MCP'en ser den samme liste.
+
+## 78. Hele filen i cachen — 400 linjer er kun det, en note VISER (v135)
+
+**Fejlen:** GitHub-synken hentede koden gennem samme `github.hent()` som
+indlejringen i en note, og den klippede ved 400 linjer, FØR den gemte i cachen.
+Resumé og »Parameters/Functions« byggede derfor kun på toppen af et langt
+script — hovedlogikken længere nede så Claude aldrig.
+
+**Beslutningen:**
+- Cachen gemmer **hele** filen (stadig højst 512 KB), med `v: 2`. En række i den
+  gamle form hentes igen — uden etag, for et 304 ville give det afkortede tilbage.
+- `hent(uid, info)` giver et **uddrag** (400 linjer, `valgt` = hvor mange der er);
+  `hent(uid, info, { hel: true })` giver det hele. Synken beder om det hele, noten
+  og wikien får uddraget (`github.uddrag`, også i `githubKort`).
+- I noten: **»Show all N lines«** i foden folder resten ud på stedet
+  (`?all=1`). Det koster intet kald til GitHub — cachen har filen.
+- Claude får op til 40.000 tegn af koden (`MAKS_AI_TEGN`, ~1.000–1.500 linjer);
+  er filen længere, står det i `File:`-linjen.
+- **Engangs-omskrivning:** AI-resuméer, der fandtes ved opgraderingen, skrives om
+  én gang, hvis scriptet er over 400 linjer. Listen (`gh_sync_full_redo`) laves
+  ved første kørsel og tømmes 60 ad gangen; den er `[]` bagefter — ikke væk —
+  så nye resuméer aldrig kommer med. Brugerens egne resuméer røres aldrig.
